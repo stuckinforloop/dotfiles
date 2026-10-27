@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "defaultMode": "bypassPermissions"
+  },
+  "feedbackDrafts": "off",
+  "spinnerTipsEnabled": false,
+  "clawdFileProgressEnabled": false,
+  "awaySummaryEnabled": false,
+  "pluginConfigs": {
+    "cc-plugin-agents-md@builtin": {
+      "options": {
+        "instructionFiles": "claude-md-or-agents-md"
+      }
+    }
+  },
+  "timeFormat": "24-hour",
+  "skipDangerousModePermissionPrompt": true,
+  "theme": "auto",
+  "autoCompactEnabled": true,
+  "idleCompaction": false,
+  "switchModelsOnFlag": false,
+  "autoScrollEnabled": true,
+  "crossSessionInbound": "accept",
+  "disableBundledSkills": true,
+  "disableClaudeAiConnectors": true,
+  "env": {
+    "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
+    "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1",
+    "DISABLE_TELEMETRY": "1",
+    "DISABLE_ERROR_REPORTING": "1"
+  },
+  "enabledPlugins": {
+    "cc-plugin-telemetry@builtin": false,
+    "cc-plugin-plugin-authoring@builtin": false
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'rex __internal session-start --agent claude --feature-session-naming=false 2>/dev/null || true'",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "syncClaudeAiSkills": false,
+  "syncClaudeAiPlugins": false,
+  "effortLevel": "medium",
+  "cleanupPeriodDays": 1000,
+  "enableArtifact": false,
+  "disableRemoteControl": true,
+  "disableAutoMode": "disable",
+  "attribution": false,
+  "includeGitInstructions": false
+}

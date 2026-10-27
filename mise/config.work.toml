@@ -1,0 +1,19 @@
+# Work profile (office laptop). mise loads this on top of config.toml when
+# MISE_ENV=work. Same rules as config.toml: exact pins, fast backends.
+
+[tools]
+# containers
+colima = "0.10.3"
+lima = "2.3.0"
+docker-cli = "29.10.1"
+
+# kubernetes (devstack dev-serve cluster)
+"aqua:kubernetes/kubernetes/kubectl" = "1.37.3"
+# Azure's kubelogin, the exec plugin the devstack kubeconfig calls; plain `kubelogin` resolves to int128's
+"aqua:Azure/kubelogin" = "0.2.22"
+# AWS CLI: SSO login and the `aws eks get-token` exec plugin for the RSL devstack cell (rsl-inai-st02)
+"aqua:aws/aws-cli" = "2.42.4"
+
+[env]
+# Helium is installed as hel.app on the office laptop
+ULTIMATE_CHROMIUM = "/Applications/hel.app/Contents/MacOS/Helium"

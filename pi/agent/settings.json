@@ -1,0 +1,36 @@
+{
+  "packages": [
+    "npm:@gotgenes/pi-anthropic-auth",
+    "npm:pi-web-access"
+  ],
+  "defaultProvider": "anthropic",
+  "defaultModel": "claude-opus-5-5",
+  "modelThinkingLevels": {
+    "anthropic/claude-opus-5-5": "medium",
+    "anthropic/claude-fable-5-1": "high",
+    "anthropic/claude-sonnet-5-5": "high"
+  },
+  "defaultTools": [
+    "+codemode"
+  ],
+  "defaultProjectTrust": "always",
+  "quietStartup": "header",
+  "collapseChangelog": true,
+  "hideThinkingBlock": true,
+  "tuiMode": "fullscreen",
+  "terminal": {
+    "showTerminalProgress": true
+  },
+  "markdown": {
+    "mermaid": "streaming"
+  },
+  "enableInstallTelemetry": false,
+  "warnings": {
+    "anthropicExtraUsage": false
+  },
+  "lastChangelogVersion": "1.8.0",
+  "extensionChangelogVersions": {
+    "{\"source\":\"npm:@gotgenes/pi-anthropic-auth\",\"scope\":\"user\"}": "3.7.0",
+    "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.48.0"
+  }
+}

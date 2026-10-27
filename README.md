@@ -1,0 +1,81 @@
+# dotfiles
+
+Dotfiles linked into place with [GNU Stow](https://www.gnu.org/software/stow/). Tools managed by [mise](https://mise.jdx.dev), with no shell hook.
+
+Each call through a mise shim takes ~15ms, because mise has to start. So `config.fish` caches mise's bin dirs and env vars in `~/.cache/mise/env.fish` and puts the real binaries first on `PATH`. The shims stay as a fallback. The cache rebuilds automatically when a config file is newer than it; `rm ~/.cache/mise/env*.fish` forces a rebuild.
+
+## Setup
+
+```sh
+git clone git@github.com:stuckinforloop/dotfiles.git ~/workspaces/dotfiles
+~/workspaces/dotfiles/bootstrap.sh install home   # or: install work
+```
+
+Then, in a new fish shell inside Rex: log in to Claude Code (`claude`, then `/login`) and pi (`pi`, then `/login`). The Rex skill and Claude Code hook are tracked; run `rex skill setup` only after a Rex update changes them.
+
+`bootstrap.sh --help` lists the other commands (`deps`, `link`, `unlink`, `tools`, `profile`, `status`); `-n` previews any of them. `tools` also installs the gh extensions listed in `GH_EXTENSIONS` (`gh stack`).
+
+## Profiles
+
+One repo serves both laptops. Each machine has a **profile**, `home` or `work`, stored in the untracked `.profile`. Shared config is the default; a profile adds files on top of it:
+
+| file | adds |
+|---|---|
+| `mise/config.<profile>.toml` | tools and env overrides, on top of `mise/config.toml` (through `MISE_ENV`) |
+| `<app>/profiles/<profile>.<ext>` | app config; `bootstrap.sh profile` links it as `<app>/profiles/active.<ext>`, which the base config loads if present |
+
+The `work` profile today: containers, kubectl, kubelogin and aws-cli (`mise/config.work.toml`); the devstack aliases and the docker, colima, limactl and devstackctl completions (`fish/profiles/work.fish`, `fish/profiles/work/completions/`).
+
+```sh
+bootstrap.sh profile              # which profile is active
+bootstrap.sh profile work         # switch: relink, then `bootstrap.sh tools`, `mise prune`, new shell
+```
+
+## Layout
+
+Each top-level directory is an app's config directory, linked whole: `fish/` becomes `~/.config/fish`, `bin/*` goes into `~/.local/bin`, and `agents/` becomes `~/.agents`.
+
+| package | links | tracked |
+|---|---|---|
+| `fish` | `~/.config/fish` | everything except `fish_variables`, `secrets.fish` |
+| `git`  | `~/.config/git`  | everything |
+| `nvim` | `~/.config/nvim` | everything |
+| `mise` | `~/.config/mise` | everything |
+| `rex`  | `~/.config/rex`  | everything (state lives in `~/Library/Application Support/rex`); `rex config reload` after edits |
+| `gh`   | `~/.config/gh`   | `config.yml` only |
+| `pi`   | `~/.config/pi`   | `agent/settings.json`, `agent/AGENTS.md` (global agent rules), `agent/mcp.json`, `agent/extensions/` |
+| `claude` | `~/.config/claude` (fish sets `CLAUDE_CONFIG_DIR`) | `settings.json`; `CLAUDE.md` links to `pi/agent/AGENTS.md` (one rules file) and `skills` links to `agents/skills` (one skills folder) |
+| `bin`  | `~/.local/bin/*` | personal scripts (file links; the directory holds other binaries) |
+| `agents` | `~/.agents` (a plain link, made by `bootstrap.sh`) | global agent skills in `agents/skills/`, read by pi and (through `claude/skills`) Claude Code |
+
+Stow treats the repo itself as one package targeting `~/.config`; `.stow-local-ignore` keeps repo files (README, `bootstrap.sh`, `bin/`, `agents/`) out of it. App state and secrets written into linked directories live in the repo folder but are git-ignored (see `.gitignore`). `bootstrap.sh` creates `~/.config` and `~/.local/bin` as real directories first, so stow never links them whole.
+
+## Working with agents
+
+The `dotfiles` skill (`.agents/skills/dotfiles/`, linked for Claude Code from `.claude/skills/`) holds the procedure for changing this repo: adding tools and config, profiles, scripts, and checks. pi and Claude Code load it only when started inside the repo.
+
+## Worktrees
+
+`wt` keeps one git worktree per task on a shared bare repository. A task holds a single branch or a whole [gh stack](https://github.com/github/gh-stack) (layers are branches in the same worktree, navigated with `gh stack up|down`). Large monorepos clone blobless and sparse; the patterns apply to every worktree.
+
+```sh
+wt clone git@github.com:acme/api.git   # api/.bare + api/main
+wt clone --filter blob:none --sparse charts/api git@github.com:acme/manifests.git
+wt -C api new fix-login                # api/fix-login on branch fix-login
+wt -C api ls                           # branch, changes, stack layers
+wt -C manifests sparse add prod/api
+```
+
+`wt rm` removes a clean task whose branches merged (a merged PR counts, so squash merges do too); `wt drop` discards a task's worktree, local branches and stack tracking after showing what it will delete, and with `--remote` also closes its PRs, deletes its origin branches and unstacks it on GitHub.
+
+## Common tasks
+
+```sh
+./bootstrap.sh status     # link state per package, missing tools
+./bootstrap.sh link fish  # link a package (new packages, or bin/ scripts)
+./bootstrap.sh unlink gh  # remove a package's links
+mise install              # install tools after editing config.toml or config.work.toml
+mise prune                # remove tools the active profile no longer lists
+mise outdated             # check for updates
+mise upgrade --bump       # upgrade and rewrite pins
+```

@@ -1,0 +1,37 @@
+.DS_Store
+
+# App directories are linked into ~/.config whole, so everything an app writes
+# there lands in this repo. Ignore state and secrets here.
+
+# machine profile: the active profile name, and the links bootstrap.sh makes to it
+/.profile
+**/profiles/active.*
+
+# fish: universal variables + secrets
+fish/fish_variables
+fish/secrets.fish
+
+# gh: allowlist; hosts.yml is login state written by `gh auth login` (token lives in Keychain)
+gh/*
+!gh/config.yml
+
+# pi: allowlist; auth.json, sessions, npm, bin are agent state
+pi/*
+!pi/agent/
+pi/agent/*
+!pi/agent/settings.json
+!pi/agent/AGENTS.md
+!pi/agent/mcp.json
+!pi/agent/extensions/
+
+# claude: allowlist; Claude keeps history, sessions and caches next to config.
+# CLAUDE.md links to pi/agent/AGENTS.md; skills links to agents/skills.
+claude/*
+!claude/CLAUDE.md
+!claude/settings.json
+!claude/skills
+
+
+# rex: written by `rex terminfo setup` with absolute paths
+rex/ssh_config
+rex/terminfo-hosts

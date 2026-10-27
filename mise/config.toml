@@ -1,0 +1,60 @@
+# Global tools for every machine, managed by mise and exposed through shims (~/.local/share/mise/shims).
+#
+#   mise install             install everything listed here
+#   mise outdated            show what has newer releases
+#   mise upgrade --bump      upgrade and rewrite the pins below
+#   mise prune               remove versions no longer referenced
+#
+# Tools for one machine live in config.<profile>.toml (home, work), loaded on top
+# of this file through MISE_ENV, which the active profile sets.
+
+[tools]
+# languages / runtimes
+node = "26.14.0"
+go = "1.27.4"
+rust = "1.100.1"
+bun = "1.4.5"
+pnpm = "12.26.0"
+uv = "0.13.12"
+
+# editor + cli
+# explicit backends: the default vfox plugins run Lua on every shim call (~10ms)
+"aqua:neovim/neovim" = "0.12.7"
+tree-sitter = "0.27.2"
+gh = "2.106.1"
+lazygit = "0.67.0"
+fzf = "0.75.0"
+ripgrep = "16.0.0"
+fd = "10.5.2"
+"cargo:eza" = "0.23.5"
+zoxide = "0.11.0"
+stylua = "2.6.0"
+hyperfine = "2.0.0"
+"pipx:markitdown" = "0.1.10"  # web pages/docs -> markdown, installed with uv
+"npm:pele" = "1.13.0"  # Mermaid -> SVG library; bin/pele is its CLI
+
+# go dev tools (previously installed by setup-go)
+"go:golang.org/x/tools/gopls" = "0.24.0"
+"go:golang.org/x/tools/cmd/goimports" = "0.53.0"
+"go:mvdan.cc/gofumpt" = "0.12.0"
+"go:github.com/go-delve/delve/cmd/dlv" = "1.27.2"
+"go:honnef.co/go/tools/cmd/staticcheck" = "0.8.2"
+"go:github.com/golangci/golangci-lint/v2/cmd/golangci-lint" = "2.15.0"
+"go:github.com/fatih/gomodifytags" = "1.17.0"
+"go:github.com/josharian/impl" = "1.5.0"
+"go:github.com/cweill/gotests/gotests" = "1.10.0"
+
+[env]
+# Helium (Chromium) for Ultimate's screenshot/browser tools
+ULTIMATE_CHROMIUM = "/Applications/Helium.app/Contents/MacOS/Helium"
+# Go workspace (module cache in pkg/mod); binaries go to GOBIN, set below
+GOPATH = "{{env.HOME}}/.local/share/go"
+
+[settings.go]
+# GOBIN = the active Go version's bin: `go install` lands there, on PATH, and
+# goes away with that Go version. Durable Go tools use the go: backend above.
+set_gobin = true
+
+[settings.npm]
+# npm: tools install with pnpm (global layout: <install>/v11/<hash>/node_modules)
+package_manager = "pnpm"

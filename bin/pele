@@ -1,0 +1,193 @@
+#!/usr/bin/env node
+// pele - Render and check Mermaid diagrams with Pele (https://pele.run)
+// The library comes from mise (`"npm:pele"` in mise/config.toml); this is its CLI.
+
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync, mkdtempSync, globSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, basename } from 'node:path';
+
+function usage() {
+  console.log(`Usage: pele <command> [file...] [options]
+
+Reads Mermaid text from each file, or stdin when no file is given. A .md file
+contributes every \`\`\`mermaid block it contains.
+
+Commands:
+  check [file...]     Validate diagrams; prints file:line errors, exit 1 on any
+  render [file]       Render one diagram to SVG (stdout, or -o)
+  view [file...]      Render every diagram into one HTML page and open it
+
+Options:
+  -o, --out <path>    Write output here (render: SVG, view: HTML)
+  -n, --no-open       view: write the page without opening it
+  -h, --help          Show this help
+
+Examples:
+  pele check docs/design.md            # validate every mermaid block
+  echo 'flowchart LR; A-->B' | pele check
+  pele render flow.mmd -o flow.svg
+  pele view docs/design.md             # see the diagrams in a browser`);
+}
+
+const fail = (msg) => {
+  console.error(msg);
+  process.exit(1);
+};
+
+async function loadPele() {
+  let dir;
+  try {
+    dir = execFileSync('mise', ['where', 'npm:pele'], { encoding: 'utf8' }).trim();
+  } catch {
+    fail('pele: library not installed; run `mise install` (needs "npm:pele" in mise/config.toml)');
+  }
+  // mise installs npm: tools with pnpm, whose global layout nests a store-versioned, hashed dir.
+  const [entry] = globSync('v*/*/node_modules/pele/dist/pele.js', { cwd: dir });
+  if (!entry) fail(`pele: library not found under ${dir}; run \`mise install -f npm:pele\``);
+  return import(join(dir, entry));
+}
+
+// [{ name, line, text }]: one entry per diagram; `line` is where its text starts in the file.
+function diagrams(files) {
+  const sources = files.length ? files.map((f) => [f, readFileSync(f, 'utf8')]) : [['<stdin>', readFileSync(0, 'utf8')]];
+  const out = [];
+  for (const [name, content] of sources) {
+    if (!/\.(md|markdown|mdx)$/i.test(name)) {
+      out.push({ name, line: 1, text: content });
+      continue;
+    }
+    const lines = content.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const open = lines[i].match(/^\s*(`{3,}|~{3,})\s*mermaid\b/);
+      if (!open) continue;
+      const fence = open[1];
+      const start = i + 1;
+      let end = start;
+      while (end < lines.length && !lines[end].trim().startsWith(fence)) end++;
+      out.push({ name, line: start + 1, text: lines.slice(start, end).join('\n') });
+      i = end;
+    }
+  }
+  return out;
+}
+
+// Pele's line is 1-based within the diagram text.
+function describe(d, err) {
+  const line = err.line ? d.line + err.line - 1 : d.line;
+  const col = err.column ? `:${err.column}` : '';
+  // Parse errors already carry the snippet in their message.
+  const snippet = err.snippet && !err.message.includes('\n') ? `\n  ${err.snippet}` : '';
+  return `${d.name}:${line}${col}: ${err.message}${snippet}`;
+}
+
+function page(title, svgs) {
+  const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  return `<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)}</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 2rem auto; max-width: 1100px; padding: 0 1rem; background: #fff; color: #1f1f1f; }
+  figure { margin: 0 0 2.5rem; } figcaption { color: #6e6e6e; margin-bottom: .5rem; }
+  .pele { --pele-font: system-ui, sans-serif; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #1c1c1c; color: #e6e6e6; }
+    .pele { --pele-bg: #1c1c1c; --pele-fg: #e6e6e6; --pele-muted: #9a9a9a; --pele-line: #cfcfcf;
+            --pele-surface: #2a2a2a; --pele-surface-alt: #333; --pele-border: #5a5a5a; --pele-accent: #7f9cf5; }
+  }
+</style></head><body>
+${svgs.map(([caption, svg]) => `<figure><figcaption>${esc(caption)}</figcaption>${svg}</figure>`).join('\n')}
+</body></html>
+`;
+}
+
+// Options parse in any position.
+let out = null;
+let open = true;
+const args = [];
+const argv = process.argv.slice(2);
+for (let i = 0; i < argv.length; i++) {
+  const a = argv[i];
+  switch (a) {
+    case '-h':
+    case '--help':
+      usage();
+      process.exit(0);
+    case '-o':
+    case '--out':
+      out = argv[++i] ?? fail('pele: -o needs a path');
+      break;
+    case '-n':
+    case '--no-open':
+      open = false;
+      break;
+    default:
+      if (a.startsWith('-') && a !== '-') fail(`Unknown option: ${a}`);
+      args.push(a);
+  }
+}
+
+const [cmd, ...files] = args;
+const inputs = files.filter((f) => f !== '-');
+
+switch (cmd) {
+  case 'check': {
+    const { render } = await loadPele();
+    const list = diagrams(inputs);
+    if (!list.length) fail('pele: no mermaid diagrams found');
+    let bad = 0;
+    for (const d of list) {
+      try {
+        render(d.text);
+      } catch (err) {
+        bad++;
+        console.error(describe(d, err));
+      }
+    }
+    console.error(`${list.length - bad}/${list.length} diagrams ok`);
+    process.exit(bad ? 1 : 0);
+  }
+  case 'render': {
+    if (inputs.length > 1) fail('pele: render takes one file; use view for several');
+    const { render } = await loadPele();
+    const list = diagrams(inputs);
+    if (list.length !== 1) fail(`pele: render needs exactly one diagram, found ${list.length}; use view`);
+    let svg;
+    try {
+      ({ svg } = render(list[0].text, { responsive: false }));
+    } catch (err) {
+      fail(describe(list[0], err));
+    }
+    if (out) writeFileSync(out, svg + '\n');
+    else process.stdout.write(svg + '\n');
+    break;
+  }
+  case 'view': {
+    const { render } = await loadPele();
+    const list = diagrams(inputs);
+    if (!list.length) fail('pele: no mermaid diagrams found');
+    let bad = 0;
+    const svgs = list.map((d) => {
+      const caption = `${basename(d.name)}:${d.line}`;
+      try {
+        return [caption, render(d.text).svg];
+      } catch (err) {
+        bad++;
+        console.error(describe(d, err));
+        return [caption, `<pre>${describe(d, err).replace(/</g, '&lt;')}</pre>`];
+      }
+    });
+    const file = out ?? join(mkdtempSync(join(tmpdir(), 'pele-')), 'diagrams.html');
+    writeFileSync(file, page(inputs.join(', ') || 'pele', svgs));
+    console.log(file);
+    if (open) execFileSync('open', [file]);
+    process.exit(bad ? 1 : 0);
+  }
+  case undefined:
+    usage();
+    process.exit(1);
+  default:
+    console.error(`Unknown command: ${cmd}`);
+    usage();
+    process.exit(1);
+}

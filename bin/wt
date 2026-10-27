@@ -1,0 +1,530 @@
+#!/usr/bin/env bash
+# wt - one git worktree per task, on a shared bare repository
+#
+# Layout (created by `wt clone`):
+#   <root>/.git      gitdir: ./.bare
+#   <root>/.bare/    shared repository (wt keeps sparse patterns in .bare/wt/)
+#   <root>/<default>/ default branch, e.g. master/
+#   <root>/<task>/   one worktree per task: a single branch or a whole gh stack
+#
+# A task's worktree holds one branch, or every layer of a gh stack: move
+# between layers with `gh stack up|down|checkout`, as GitHub documents.
+
+set -euo pipefail
+
+FETCH_TTL=30   # seconds; parallel `wt new` calls share one fetch
+
+usage() {
+    cat <<EOF
+Usage: wt <command> [options]
+
+Commands:
+  clone <url> [dir]        Bare-clone into the wt layout and check out the default branch
+  new <task>               Create worktree <root>/<task> on branch <task>
+  ls                       List worktrees: branch, uncommitted changes, gh stack layers
+  path <task>              Print the task's worktree path
+  sparse list              Print the repo's sparse-checkout dirs
+  sparse set <dir>...      Replace the dirs and apply them to every worktree
+  sparse add <dir>...      Add dirs and apply them to every worktree
+  sparse disable           Check out everything in every worktree
+  rm <task>                Remove a clean worktree and delete its merged branches
+                           (a PR merged on GitHub counts, so squash merges do too)
+  drop <task>              Discard a task: worktree, changes, local branches and
+                           local stack tracking. --remote also closes its open PRs,
+                           deletes its origin branches and unstacks it on GitHub
+
+Task branches:
+  A task reuses a local branch of the same name, tracks origin/<task> if it
+  exists, or branches from --base. Inside the worktree, grow it into a stack
+  with \`gh stack init\` / \`gh stack add <layer>\`.
+
+Options:
+  -b, --base <ref>         new: base for a new branch (default: origin's default branch)
+      --branch <name>      new: branch name (default: \$WT_BRANCH_PREFIX<task>)
+      --no-fetch           new: skip fetching origin
+      --filter <spec>      clone: partial clone filter, e.g. blob:none
+      --sparse <dir>       clone: check out only <dir> (repeatable, cone mode)
+      --single-branch      clone: fetch only the default branch (for repos with many branches)
+  -f, --force              rm: delete branches even if unmerged
+      --remote             drop: also close PRs, delete origin branches, unstack on GitHub
+  -y, --yes                drop: skip the confirmation
+  -n, --dry-run            drop: print what would be discarded
+  -C <dir>                 Run as if started in <dir>
+  -h, --help               Show this help
+
+Examples:
+  wt clone git@github.com:acme/api.git                       # ./api/{.bare,main}
+  wt clone --filter blob:none --sparse charts/api --sparse prod/api git@github.com:acme/manifests.git
+  wt new fix-login && cd "\$(wt path fix-login)"
+  wt sparse add charts/worker
+  wt rm fix-login                                            # after the PR merged
+  wt drop spike --dry-run
+EOF
+}
+
+log() { printf '%s\n' "$*" >&2; }
+warn() { printf 'wt: %s\n' "$*" >&2; }
+die() { printf 'wt: %s\n' "$*" >&2; exit 1; }
+
+# --- repository ---------------------------------------------------------
+
+# Sets ROOT, COMMON (.bare), META (.bare/wt) and SPARSE for the repo containing $1.
+set_root() {
+    ROOT=$1
+    COMMON=$ROOT/.bare
+    META=$COMMON/wt
+    SPARSE=$META/sparse-checkout
+}
+
+find_root() {
+    local common
+    common=$(git -C "${1:-.}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) ||
+        die "not in a git repository"
+    [[ ${common##*/} == .bare ]] ||
+        die "not a wt repository (expected <root>/.bare); create one with: wt clone <url>"
+    set_root "${common%/.bare}"
+}
+
+has_origin() { git -C "$ROOT" remote get-url origin >/dev/null 2>&1; }
+
+mtime() { stat -f %m "$1" 2>/dev/null || stat -c %Y "$1"; }
+
+fetch_fresh() {
+    [[ -f $COMMON/FETCH_HEAD ]] && (($(date +%s) - $(mtime "$COMMON/FETCH_HEAD") < FETCH_TTL))
+}
+
+# Concurrent fetches into one repository fail with "cannot lock ref", so
+# fetches take a lock, and a fetch finished in the last FETCH_TTL seconds is reused.
+LOCK=""
+release_lock() { [[ -z $LOCK ]] || rmdir "$LOCK" 2>/dev/null || true; }
+trap release_lock EXIT
+
+fetch_origin() {
+    [[ -z $NO_FETCH ]] && has_origin || return 0
+    fetch_fresh && return 0
+    mkdir -p "$META"
+    local lock=$META/fetch.lock tries=0
+    until mkdir "$lock" 2>/dev/null; do
+        # A lock older than five minutes belongs to a killed process.
+        if (($(date +%s) - $(mtime "$lock" 2>/dev/null || date +%s) > 300)); then
+            rmdir "$lock" 2>/dev/null || true
+            continue
+        fi
+        ((++tries > 240)) && die "timed out waiting for another fetch ($lock)"
+        sleep 0.5
+    done
+    LOCK=$lock
+    fetch_fresh || { log "Fetching origin..."; git -C "$ROOT" fetch --quiet --prune origin; }
+    release_lock
+    LOCK=""
+}
+
+default_branch() {
+    local ref
+    if ref=$(git -C "$ROOT" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null); then
+        echo "${ref#origin/}"
+        return
+    fi
+    local b
+    for b in main master; do
+        git -C "$ROOT" show-ref --verify --quiet "refs/heads/$b" && { echo "$b"; return; }
+    done
+    die "no default branch found; pass --base"
+}
+
+default_dir() { local d; d=$(default_branch); echo "${d//\//-}"; }
+
+# --- sparse checkout ----------------------------------------------------
+
+apply_sparse() {
+    local path=$1
+    if [[ -s $SPARSE ]]; then
+        git -C "$path" sparse-checkout set --cone --stdin <"$SPARSE"
+    else
+        git -C "$path" sparse-checkout disable >/dev/null 2>&1 || true
+    fi
+}
+
+# Add worktree $1 with `git worktree add` options ${@:2}. With sparse
+# patterns, files outside them are never checked out (nor, in a blobless
+# clone, downloaded).
+add_worktree() {
+    local path=$1
+    shift
+    if [[ -s $SPARSE ]]; then
+        git -C "$ROOT" worktree add --quiet --no-checkout "$@"
+        apply_sparse "$path"
+        git -C "$path" checkout --quiet
+    else
+        git -C "$ROOT" worktree add --quiet "$@"
+    fi
+}
+
+# Worktrees under ROOT as "path<TAB>branch" lines (branch empty when detached).
+worktrees() {
+    git -C "$ROOT" worktree list --porcelain | awk -v root="$ROOT/" '
+        function emit() { if (path != "" && !bare && index(path, root) == 1) print path "\t" branch; path = "" }
+        /^worktree / { emit(); path = substr($0, 10); branch = ""; bare = 0 }
+        /^branch /   { branch = substr($0, 19) }
+        /^bare$/     { bare = 1 }
+        END          { emit() }
+    '
+}
+
+# --- tasks --------------------------------------------------------------
+
+valid_task() {
+    [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] ||
+        die "task names use letters, digits, '.', '_' and '-', and start with a letter or digit: $1"
+}
+
+# Sets TASK_PATH and TASK_BRANCH for task $1.
+require_task() {
+    valid_task "$1"
+    TASK_PATH=$ROOT/$1
+    local line
+    line=$(worktrees | awk -F'\t' -v p="$TASK_PATH" '$1 == p')
+    [[ -n $line ]] || die "no worktree '$1' in $ROOT (see: wt ls)"
+    TASK_BRANCH=${line#*$'\t'}
+    [[ -d $TASK_PATH ]] || die "worktree is missing: $TASK_PATH (clean up with: git -C $ROOT worktree prune)"
+}
+
+require_not_default() {
+    [[ $1 != "$(default_dir)" ]] || die "'$1' holds the default branch; wt keeps it"
+}
+
+# --- gh -----------------------------------------------------------------
+
+has_gh() { command -v gh >/dev/null; }
+has_gh_stack() { has_gh && gh stack --help >/dev/null 2>&1; }
+
+# The gh stack containing worktree $1's branch, as JSON; empty if none.
+# On a trunk branch gh stack still reports the stack it was last used
+# with, so the branch must be one of the stack's layers.
+stack_json() {
+    has_gh_stack || return 0
+    local branch json
+    branch=$(git -C "$1" symbolic-ref --quiet --short HEAD 2>/dev/null) || return 0
+    json=$( (cd "$1" && gh stack view --json 2>/dev/null) || true)
+    [[ -n $json ]] || return 0
+    jq -e --arg b "$branch" 'any(.branches[]; .name == $b)' <<<"$json" >/dev/null 2>&1 && echo "$json"
+    return 0
+}
+
+# Branches a task owns, bottom to top: its stack's, or its one branch.
+task_branches() {
+    local json=$1
+    if [[ -n $json ]]; then
+        jq -r '.branches[].name' <<<"$json"
+    elif [[ -n $TASK_BRANCH ]]; then
+        echo "$TASK_BRANCH"
+    fi
+}
+
+pr_state() {
+    has_gh || return 0
+    (cd "$ROOT" && gh pr view "$1" --json state -q .state 2>/dev/null) || true
+}
+
+# --- commands -----------------------------------------------------------
+
+cmd_clone() {
+    local url=${1:-} dir=${2:-}
+    [[ -n $url ]] || die "usage: wt clone <url> [dir] [--filter <spec>] [--sparse <dir>]..."
+    dir=${dir:-$(basename "${url%.git}")}
+    [[ ! -e $dir ]] || die "already exists: $dir"
+    mkdir -p "$dir"
+    set_root "$(cd "$dir" && pwd -P)"
+
+    log "Cloning $url into $COMMON${FILTER:+ (--filter=$FILTER)}${SINGLE:+ (--single-branch)}..."
+    git clone --quiet --bare ${FILTER:+"--filter=$FILTER"} ${SINGLE:+--single-branch} "$url" "$COMMON"
+    printf 'gitdir: ./.bare\n' >"$ROOT/.git"
+    local g=(git -C "$ROOT")
+    # A bare clone sets no fetch refspec, so origin/* would never update.
+    # --single-branch fetches only the default branch; `wt new` fetches a
+    # task's own branch on demand.
+    if [[ -n $SINGLE ]]; then
+        local head
+        head=$("${g[@]}" symbolic-ref --short HEAD)
+        "${g[@]}" config remote.origin.fetch "+refs/heads/$head:refs/remotes/origin/$head"
+    else
+        "${g[@]}" config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
+    fi
+    "${g[@]}" config core.logAllRefUpdates true
+    "${g[@]}" config worktree.useRelativePaths true
+    "${g[@]}" config rerere.enabled true
+    "${g[@]}" config remote.pushDefault origin
+    # Task branches have no upstream; the first push creates one.
+    "${g[@]}" config push.autoSetupRemote true
+    "${g[@]}" fetch --quiet --prune origin
+    "${g[@]}" remote set-head origin --auto >/dev/null
+
+    mkdir -p "$META"
+    if ((${#SPARSE_DIRS[@]})); then
+        printf '%s\n' "${SPARSE_DIRS[@]}" >"$SPARSE"
+    fi
+
+    local def
+    def=$(default_branch)
+    # A bare clone also copies every remote branch to a local branch with no
+    # upstream, frozen at clone time. Tasks would reuse those stale copies.
+    "${g[@]}" for-each-ref --format='delete %(refname)' refs/heads |
+        { grep -vxF "delete refs/heads/$def" || true; } | "${g[@]}" update-ref --stdin
+    add_worktree "$ROOT/${def//\//-}" "${def//\//-}" "$def"
+    git -C "$ROOT/${def//\//-}" branch --quiet --set-upstream-to "origin/$def"
+    log "Created $ROOT with $def checked out in $ROOT/${def//\//-}${SPARSE_DIRS[0]:+ (sparse)}"
+    echo "$ROOT"
+}
+
+cmd_new() {
+    local task=${1:-}
+    [[ -n $task ]] || die "usage: wt new <task> [--base <ref>] [--branch <name>]"
+    valid_task "$task"
+    find_root
+    local path=$ROOT/$task
+    [[ ! -e $path ]] || die "already exists: $path"
+
+    local branch=${BRANCH:-${WT_BRANCH_PREFIX:-}$task}
+    git check-ref-format --branch "$branch" >/dev/null 2>&1 || die "invalid branch name: $branch"
+
+    fetch_origin
+    local g=(git -C "$ROOT") base
+    # A shared fetch can predate a branch someone just pushed; ask for this one.
+    if [[ -z $NO_FETCH ]] && has_origin &&
+        ! "${g[@]}" show-ref --verify --quiet "refs/heads/$branch" &&
+        ! "${g[@]}" show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+        "${g[@]}" fetch --quiet --no-write-fetch-head origin \
+            "+refs/heads/$branch:refs/remotes/origin/$branch" 2>/dev/null || true
+    fi
+    if "${g[@]}" show-ref --verify --quiet "refs/heads/$branch"; then
+        # Fast-forward a local branch without upstream that origin has moved past.
+        if ! "${g[@]}" rev-parse --verify --quiet "$branch@{upstream}" >/dev/null 2>&1 &&
+            "${g[@]}" show-ref --verify --quiet "refs/remotes/origin/$branch" &&
+            "${g[@]}" merge-base --is-ancestor "$branch" "origin/$branch"; then
+            "${g[@]}" update-ref "refs/heads/$branch" "origin/$branch"
+        fi
+        log "Using existing branch $branch"
+        add_worktree "$path" -- "$path" "$branch"
+    elif "${g[@]}" show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+        log "Tracking origin/$branch"
+        add_worktree "$path" --track -b "$branch" -- "$path" "origin/$branch"
+    else
+        if [[ -n $BASE ]]; then
+            base=$BASE
+        elif has_origin && "${g[@]}" show-ref --verify --quiet "refs/remotes/origin/$(default_branch)"; then
+            base=origin/$(default_branch)
+        else
+            base=$(default_branch)
+        fi
+        "${g[@]}" rev-parse --verify --quiet "$base^{commit}" >/dev/null || die "base does not resolve to a commit: $base"
+        log "Creating $branch from $base"
+        add_worktree "$path" --no-track -b "$branch" -- "$path" "$base"
+    fi
+    echo "$path"
+}
+
+cmd_ls() {
+    find_root
+    local path branch changes layers rows=() json
+    while IFS=$'\t' read -r path branch; do
+        [[ -d $path ]] || { rows+=("${path#$ROOT/}	${branch:-(detached)}	missing	-"); continue; }
+        changes=$(git -C "$path" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+        layers=-
+        json=$(stack_json "$path")
+        [[ -z $json ]] || layers=$(jq -r '[.branches[].name] | join(",")' <<<"$json")
+        rows+=("${path#$ROOT/}	${branch:-(detached)}	$changes	$layers")
+    done < <(worktrees)
+    {
+        printf 'TASK\tBRANCH\tCHANGES\tSTACK\n'
+        printf '%s\n' ${rows[@]+"${rows[@]}"}
+    } | column -t -s $'\t'
+}
+
+cmd_path() {
+    [[ -n ${1:-} ]] || die "usage: wt path <task>"
+    find_root
+    require_task "$1"
+    echo "$TASK_PATH"
+}
+
+cmd_sparse() {
+    local sub=${1:-list}
+    shift || true
+    find_root
+    mkdir -p "$META"
+    case $sub in
+        list) [[ ! -s $SPARSE ]] || cat "$SPARSE"; return ;;
+        set) (($#)) || die "usage: wt sparse set <dir>..."; printf '%s\n' "$@" >"$SPARSE" ;;
+        add) (($#)) || die "usage: wt sparse add <dir>..."; printf '%s\n' "$@" >>"$SPARSE"; sort -u -o "$SPARSE" "$SPARSE" ;;
+        disable) rm -f "$SPARSE" ;;
+        *) die "usage: wt sparse [list | set <dir>... | add <dir>... | disable]" ;;
+    esac
+    local path branch
+    while IFS=$'\t' read -r path branch; do
+        [[ -d $path ]] || continue
+        apply_sparse "$path"
+        log "Applied to ${path#$ROOT/}"
+    done < <(worktrees)
+}
+
+cmd_rm() {
+    local task=${1:-}
+    [[ -n $task ]] || die "usage: wt rm <task> [--force]"
+    find_root
+    require_task "$task"
+    require_not_default "$task"
+    local path=$TASK_PATH json b state unmerged=() merged=()
+    [[ -z $(git -C "$path" status --porcelain) ]] ||
+        die "uncommitted changes in $path; commit them, or discard the task with: wt drop $task"
+
+    json=$(stack_json "$path")
+    # Squash-merged branches look unmerged to git, so ask GitHub first.
+    for b in $(task_branches "$json"); do
+        state=$(pr_state "$b")
+        if [[ $state == MERGED ]] || git -C "$ROOT" merge-base --is-ancestor "$b" "origin/$(default_branch)" 2>/dev/null; then
+            merged+=("$b")
+        else
+            unmerged+=("$b${state:+ (PR $state)}")
+        fi
+    done
+    if ((${#unmerged[@]})) && [[ -z $FORCE ]]; then
+        die "unmerged: $(printf '%s, ' "${unmerged[@]}" | sed 's/, $//'); delete them anyway with: wt rm $task --force (or: wt drop $task)"
+    fi
+
+    [[ -z $json ]] || (cd "$path" && gh stack unstack --local </dev/null >/dev/null 2>&1) ||
+        warn "could not remove local gh stack tracking; run: gh stack unstack --local"
+    git -C "$ROOT" worktree remove -- "$path"
+    log "Removed worktree $path"
+    for b in $(task_branches "$json"); do
+        git -C "$ROOT" show-ref --verify --quiet "refs/heads/$b" || continue
+        git -C "$ROOT" branch --quiet -D "$b" && log "Deleted branch $b"
+    done
+}
+
+cmd_drop() {
+    local task=${1:-}
+    [[ -n $task ]] || die "usage: wt drop <task> [--remote] [--yes | --dry-run]"
+    find_root
+    require_task "$task"
+    require_not_default "$task"
+    local path=$TASK_PATH json trunk changes b ahead pr branches=() prs=() origin=() kept=() plan=()
+    json=$(stack_json "$path")
+    trunk=origin/$(default_branch)
+    changes=$(git -C "$path" status --porcelain | wc -l | tr -d ' ')
+    while IFS= read -r b; do [[ -z $b ]] || branches+=("$b"); done < <(task_branches "$json")
+
+    if [[ -n $REMOTE ]] && has_origin; then
+        for b in ${branches[@]+"${branches[@]}"}; do
+            if has_gh; then
+                pr=$(cd "$ROOT" && gh pr view "$b" --json number,state -q 'select(.state == "OPEN") | .number' 2>/dev/null || true)
+                [[ -z $pr ]] || prs+=("$pr")
+            fi
+            git -C "$ROOT" fetch --quiet --no-write-fetch-head origin "+refs/heads/$b:refs/remotes/origin/$b" 2>/dev/null ||
+                git -C "$ROOT" update-ref -d "refs/remotes/origin/$b" 2>/dev/null || true
+            git -C "$ROOT" show-ref --verify --quiet "refs/remotes/origin/$b" || continue
+            # Delete origin's branch only if it holds nothing beyond the local
+            # branch, so commits someone else pushed survive.
+            if git -C "$ROOT" merge-base --is-ancestor "origin/$b" "$b" 2>/dev/null; then
+                origin+=("$b")
+            else
+                kept+=("$b")
+            fi
+        done
+    fi
+
+    if ((changes > 0)); then plan+=("delete worktree $path and its $changes uncommitted changes")
+    else plan+=("delete worktree $path"); fi
+    for b in ${branches[@]+"${branches[@]}"}; do
+        git -C "$ROOT" show-ref --verify --quiet "refs/heads/$b" || continue
+        ahead=$(git -C "$ROOT" rev-list --count "$trunk..$b" 2>/dev/null || echo 0)
+        plan+=("delete branch $b ($ahead commits not on $trunk)")
+    done
+    if [[ -n $json ]]; then
+        if [[ -n $REMOTE ]]; then plan+=("unstack it locally and on GitHub")
+        else plan+=("remove its local gh stack tracking"); fi
+    fi
+    for pr in ${prs[@]+"${prs[@]}"}; do plan+=("close PR #$pr"); done
+    for b in ${origin[@]+"${origin[@]}"}; do plan+=("delete origin/$b"); done
+    for b in ${kept[@]+"${kept[@]}"}; do plan+=("keep origin/$b, which has commits the local branch lacks"); done
+
+    if [[ -n $DRY_RUN ]]; then
+        printf '%s\n' "${plan[@]}"
+        return
+    fi
+    if [[ -z $YES ]]; then
+        [[ -t 0 ]] || die "drop discards work, so it needs --yes when not run in a terminal (preview: wt drop $task --dry-run)"
+        log "Dropping $task will:"
+        printf '  %s\n' "${plan[@]}" >&2
+        local answer
+        read -r -p "Drop $task? [y/N] " answer || answer=""
+        [[ $answer == [yY]* ]] || die "cancelled"
+    fi
+
+    if [[ -n $json ]]; then
+        if [[ -n $REMOTE ]]; then
+            (cd "$path" && gh stack unstack </dev/null >/dev/null 2>&1) && log "Unstacked on GitHub" ||
+                warn "gh stack unstack failed; run it in $path"
+        else
+            (cd "$path" && gh stack unstack --local </dev/null >/dev/null 2>&1) ||
+                warn "could not remove local gh stack tracking; run: gh stack unstack --local"
+        fi
+    fi
+    for pr in ${prs[@]+"${prs[@]}"}; do
+        (cd "$ROOT" && gh pr close "$pr" --comment "Dropped: the task was discarded." >/dev/null) &&
+            log "Closed PR #$pr" || warn "could not close PR #$pr"
+    done
+    for b in ${origin[@]+"${origin[@]}"}; do
+        git -C "$ROOT" push --quiet origin --delete "$b" 2>/dev/null &&
+            log "Deleted origin/$b" || warn "could not delete origin/$b"
+    done
+    git -C "$ROOT" worktree remove --force -- "$path"
+    log "Deleted worktree $path"
+    for b in ${branches[@]+"${branches[@]}"}; do
+        git -C "$ROOT" show-ref --verify --quiet "refs/heads/$b" || continue
+        git -C "$ROOT" branch --quiet -D "$b" && log "Deleted branch $b"
+    done
+    log "Dropped task $task"
+}
+
+# --- main ---------------------------------------------------------------
+
+BASE="" BRANCH="" NO_FETCH="" FILTER="" SINGLE="" FORCE="" REMOTE="" YES="" DRY_RUN=""
+SPARSE_DIRS=() ARGS=()
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -b|--base) BASE=${2:?--base needs a ref}; shift 2 ;;
+        --branch) BRANCH=${2:?--branch needs a name}; shift 2 ;;
+        --no-fetch) NO_FETCH=1; shift ;;
+        --filter) FILTER=${2:?--filter needs a spec}; shift 2 ;;
+        --filter=*) FILTER=${1#--filter=}; shift ;;
+        --sparse) SPARSE_DIRS+=("${2:?--sparse needs a dir}"); shift 2 ;;
+        --single-branch) SINGLE=1; shift ;;
+        -f|--force) FORCE=1; shift ;;
+        --remote) REMOTE=1; shift ;;
+        -y|--yes) YES=1; shift ;;
+        -n|--dry-run) DRY_RUN=1; shift ;;
+        -C) cd "${2:?-C needs a directory}"; shift 2 ;;
+        -h|--help) usage; exit 0 ;;
+        --) shift; ARGS+=("$@"); break ;;
+        -*) echo "Unknown option: $1"; usage; exit 1 ;;
+        *) ARGS+=("$1"); shift ;;
+    esac
+done
+set -- ${ARGS[@]+"${ARGS[@]}"}
+
+cmd="${1:-}"
+shift || true
+
+command -v jq >/dev/null || die "jq is required"
+
+case "$cmd" in
+    clone) cmd_clone "$@" ;;
+    new) cmd_new "$@" ;;
+    ls) cmd_ls ;;
+    path) cmd_path "$@" ;;
+    sparse) cmd_sparse "$@" ;;
+    rm) cmd_rm "$@" ;;
+    drop) cmd_drop "$@" ;;
+    "") usage; exit 1 ;;
+    *) echo "Unknown command: $cmd"; usage; exit 1 ;;
+esac
