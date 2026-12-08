@@ -1,6 +1,6 @@
 # dotfiles
 
-Dotfiles linked into place with [GNU Stow](https://www.gnu.org/software/stow/). Tools managed by [mise](https://mise.jdx.dev), with no shell hook.
+Dotfiles linked into place with plain symlinks from `bootstrap.sh`. Tools managed by [mise](https://mise.jdx.dev), with no shell hook.
 
 Each call through a mise shim takes ~15ms, because mise has to start. So `config.fish` caches mise's bin dirs and env vars in `~/.cache/mise/env.fish` and puts the real binaries first on `PATH`. The shims stay as a fallback. The cache rebuilds automatically when a config file is newer than it; `rm ~/.cache/mise/env*.fish` forces a rebuild.
 
@@ -45,11 +45,11 @@ Each top-level directory is an app's config directory, linked whole: `fish/` bec
 | `gh`   | `~/.config/gh`   | `config.yml` only |
 | `pi`   | `~/.config/pi`   | `agent/settings.json`, `agent/AGENTS.md` (global agent rules), `agent/mcp.json`, `agent/extensions/` |
 | `claude` | `~/.config/claude` (fish sets `CLAUDE_CONFIG_DIR`) | `settings.json`; `CLAUDE.md` links to `pi/agent/AGENTS.md` (one rules file) and `skills` links to `agents/skills` (one skills folder) |
-| `gemini` | `~/.gemini` (a plain link, made by `bootstrap.sh`; Antigravity has no config-dir variable) | `antigravity-cli/settings.json`, `antigravity-cli/keybindings.json`; `AGENTS.md` links to `pi/agent/AGENTS.md` and `config/skills` links to `agents/skills`, for agy and the Antigravity app |
+| `gemini` | `~/.gemini` (Antigravity has no config-dir variable) | `antigravity-cli/settings.json`, `antigravity-cli/keybindings.json`; `AGENTS.md` links to `pi/agent/AGENTS.md` and `config/skills` links to `agents/skills`, for agy and the Antigravity app |
 | `bin`  | `~/.local/bin/*` | personal scripts (file links; the directory holds other binaries) |
-| `agents` | `~/.agents` (a plain link, made by `bootstrap.sh`) | global agent skills in `agents/skills/`, read by pi, (through `claude/skills`) Claude Code and (through `gemini/config/skills`) Antigravity |
+| `agents` | `~/.agents` | global agent skills in `agents/skills/`, read by pi, (through `claude/skills`) Claude Code and (through `gemini/config/skills`) Antigravity |
 
-Stow treats the repo itself as one package targeting `~/.config`; `.stow-local-ignore` keeps repo files (README, `bootstrap.sh`, `bin/`, `agents/`, `gemini/`) out of it. App state and secrets written into linked directories live in the repo folder but are git-ignored (see `.gitignore`). `bootstrap.sh` creates `~/.config` and `~/.local/bin` as real directories first, so stow never links them whole.
+Every visible top-level directory is a package; repo files (README, `bootstrap.sh`) and repo-only agent config (`.agents/`, `.claude/`) stay out. `target_of` in `bootstrap.sh` maps each package to its target. The links are relative to `$HOME` (`~/.config/fish -> ../workspaces/dotfiles/fish`). `link` changes nothing when a target exists and is not a link to the repo, and it removes links whose source is gone (a deleted script); `unlink` removes only links to the repo. App state and secrets written into linked directories live in the repo folder but are git-ignored (see `.gitignore`). `~/.config` and `~/.local/bin` stay real directories, shared with other apps and installers.
 
 ## Working with agents
 
