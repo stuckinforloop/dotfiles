@@ -1,0 +1,17 @@
+{
+  "artifactReviewPolicy": "agent-decides",
+  "editorMode": "vim",
+  "model": "Gemini 4 Neon (Medium)",
+  "showFeedbackSurvey": false,
+  "showTips": false,
+  "toolPermission": "always-proceed",
+  "trustedWorkspaces": [
+    "/Users/stuckinforloop",
+    "/Users/stuckinforloop/workspaces"
+  ],
+  "verbosity": "low",
+  "voice": {
+    "voice": "Fola",
+    "fullDuplex": true
+  }
+}

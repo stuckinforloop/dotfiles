@@ -34,7 +34,8 @@ Options:
   -h, --help          Show this help
 
 Packages: $(packages | tr '\n' ' ')
-  <app> -> ~/.config/<app>, bin/* -> ~/.local/bin/*, agents -> ~/.agents
+  <app> -> ~/.config/<app>, bin/* -> ~/.local/bin/*, agents -> ~/.agents,
+  gemini -> ~/.gemini
 
 Profiles: $(profiles | tr '\n' ' ')
   <app>/profiles/<profile>.<ext> is linked as <app>/profiles/active.<ext>;
@@ -54,7 +55,7 @@ EOF
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 die() { echo "bootstrap: $*" >&2; exit 1; }
 
-# Each top-level directory is a package: an app directory, bin, or agents.
+# Each top-level directory is a package: an app directory, bin, agents or gemini.
 packages() {
     local dir
     for dir in "$DOTFILES"/*/; do basename "$dir"; done
@@ -107,13 +108,15 @@ OWN_TARGET_PACKAGES=(bin)
 
 # Packages linked whole as their target: ~/.agents is the shared agent home
 # (global skills) that pi and Claude Code (through claude/skills) read.
-DIR_PACKAGES=(agents)
+# ~/.gemini is Antigravity's fixed home (agy and the Antigravity app).
+DIR_PACKAGES=(agents gemini)
 
 # Where a package's files land.
 target_of() {
     case "$1" in
         bin) echo "$HOME/.local/bin" ;;
         agents) echo "$HOME/.agents" ;;
+        gemini) echo "$HOME/.gemini" ;;
         *) echo "$HOME/.config/$1" ;;
     esac
 }

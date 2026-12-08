@@ -11,7 +11,7 @@ git clone git@github.com:stuckinforloop/dotfiles.git ~/workspaces/dotfiles
 ~/workspaces/dotfiles/bootstrap.sh install home   # or: install work
 ```
 
-Then, in a new fish shell inside Rex: log in to Claude Code (`claude`, then `/login`) and pi (`pi`, then `/login`). The Rex skill and Claude Code hook are tracked; run `rex skill setup` only after a Rex update changes them.
+Then, in a new fish shell inside Rex: log in to Claude Code (`claude`, then `/login`), pi (`pi`, then `/login`) and Antigravity (`agy`). The Rex skill and Claude Code hook are tracked; run `rex skill setup` only after a Rex update changes them.
 
 `bootstrap.sh --help` lists the other commands (`deps`, `link`, `unlink`, `tools`, `profile`, `status`); `-n` previews any of them. `tools` also installs the gh extensions listed in `GH_EXTENSIONS` (`gh stack`).
 
@@ -33,7 +33,7 @@ bootstrap.sh profile work         # switch: relink, then `bootstrap.sh tools`, `
 
 ## Layout
 
-Each top-level directory is an app's config directory, linked whole: `fish/` becomes `~/.config/fish`, `bin/*` goes into `~/.local/bin`, and `agents/` becomes `~/.agents`.
+Each top-level directory is an app's config directory, linked whole: `fish/` becomes `~/.config/fish`, `bin/*` goes into `~/.local/bin`, `agents/` becomes `~/.agents`, and `gemini/` becomes `~/.gemini`.
 
 | package | links | tracked |
 |---|---|---|
@@ -45,14 +45,15 @@ Each top-level directory is an app's config directory, linked whole: `fish/` bec
 | `gh`   | `~/.config/gh`   | `config.yml` only |
 | `pi`   | `~/.config/pi`   | `agent/settings.json`, `agent/AGENTS.md` (global agent rules), `agent/mcp.json`, `agent/extensions/` |
 | `claude` | `~/.config/claude` (fish sets `CLAUDE_CONFIG_DIR`) | `settings.json`; `CLAUDE.md` links to `pi/agent/AGENTS.md` (one rules file) and `skills` links to `agents/skills` (one skills folder) |
+| `gemini` | `~/.gemini` (a plain link, made by `bootstrap.sh`; Antigravity has no config-dir variable) | `antigravity-cli/settings.json`, `antigravity-cli/keybindings.json`; `AGENTS.md` links to `pi/agent/AGENTS.md` and `config/skills` links to `agents/skills`, for agy and the Antigravity app |
 | `bin`  | `~/.local/bin/*` | personal scripts (file links; the directory holds other binaries) |
-| `agents` | `~/.agents` (a plain link, made by `bootstrap.sh`) | global agent skills in `agents/skills/`, read by pi and (through `claude/skills`) Claude Code |
+| `agents` | `~/.agents` (a plain link, made by `bootstrap.sh`) | global agent skills in `agents/skills/`, read by pi, (through `claude/skills`) Claude Code and (through `gemini/config/skills`) Antigravity |
 
-Stow treats the repo itself as one package targeting `~/.config`; `.stow-local-ignore` keeps repo files (README, `bootstrap.sh`, `bin/`, `agents/`) out of it. App state and secrets written into linked directories live in the repo folder but are git-ignored (see `.gitignore`). `bootstrap.sh` creates `~/.config` and `~/.local/bin` as real directories first, so stow never links them whole.
+Stow treats the repo itself as one package targeting `~/.config`; `.stow-local-ignore` keeps repo files (README, `bootstrap.sh`, `bin/`, `agents/`, `gemini/`) out of it. App state and secrets written into linked directories live in the repo folder but are git-ignored (see `.gitignore`). `bootstrap.sh` creates `~/.config` and `~/.local/bin` as real directories first, so stow never links them whole.
 
 ## Working with agents
 
-The `dotfiles` skill (`.agents/skills/dotfiles/`, linked for Claude Code from `.claude/skills/`) holds the procedure for changing this repo: adding tools and config, profiles, scripts, and checks. pi and Claude Code load it only when started inside the repo.
+The `dotfiles` skill (`.agents/skills/dotfiles/`, linked for Claude Code from `.claude/skills/`) holds the procedure for changing this repo: adding tools and config, profiles, scripts, and checks. pi, Claude Code and agy load it only when started inside the repo (agy reads `.agents/skills/` directly).
 
 ## Worktrees
 

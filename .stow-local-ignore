@@ -14,6 +14,8 @@
 # agent config for this repo only (project skills)
 ^/\.agents
 ^/\.claude
-# bin/ and agents/ are their own packages, linked into ~/.local/bin and as ~/.agents
+# bin/, agents/ and gemini/ are their own packages, linked into ~/.local/bin,
+# as ~/.agents and as ~/.gemini
 ^/bin
 ^/agents
+^/gemini

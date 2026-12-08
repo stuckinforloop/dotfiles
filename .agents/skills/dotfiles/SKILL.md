@@ -50,11 +50,11 @@ Follow the section for each branch the change touches.
 Edit the file in `<app>/` (it is the live file). Then sort every new path in `git status` across the **boundary**: `.gitignore` separates config from app state.
 
 - `fish`, `git`, `nvim`, `mise`, `rex`: tracked by default; state files are listed one by one.
-- `gh`, `pi`, `claude`: allowlists (`dir/*`, then `!config-file`), because those apps keep logins, sessions and caches next to config.
+- `gh`, `pi`, `claude`, `gemini`: allowlists (`dir/*`, then `!config-file`), because those apps keep logins, sessions and caches next to config.
 
-**Agent rules** for pi and Claude Code live in one file, `pi/agent/AGENTS.md`; `claude/CLAUDE.md` links to it (Claude reads only `CLAUDE.md` for global rules). Edit the rules there, never through the link.
+**Agent rules** for pi, Claude Code and Antigravity (agy) live in one file, `pi/agent/AGENTS.md`; `claude/CLAUDE.md` and `gemini/AGENTS.md` link to it (Claude reads only `CLAUDE.md` for global rules). Edit the rules there, never through a link.
 
-**Global skills** for both agents live in `agents/skills/<name>/`: `~/.agents` links to `agents/`, pi reads `~/.agents/skills`, and `claude/skills` links to `agents/skills`. Claude's claude.ai skill and plugin sync stays off (`syncClaudeAiSkills`, `syncClaudeAiPlugins`), so synced skills never land in the shared folder. The Rex skill (from `rex skill setup`) is tracked like the others. A skill from a GitHub repo goes in with `gh skill install <repo> <skill> --dir ~/.agents/skills` and stays tracked; `gh skill update` refreshes it. `gh skill` records each source in `agents/.skill-lock.json`, which is tracked too.
+**Global skills** for all three agents live in `agents/skills/<name>/`: `~/.agents` links to `agents/`, pi reads `~/.agents/skills`, and `claude/skills` and `gemini/config/skills` link to `agents/skills`. Antigravity has no config-dir variable, so `~/.gemini` itself links to `gemini/` (a plain link from `bootstrap.sh`, like `agents`). agy rereads rules and skills before each turn; check with `/skills` in agy. Claude's claude.ai skill and plugin sync stays off (`syncClaudeAiSkills`, `syncClaudeAiPlugins`), so synced skills never land in the shared folder. The Rex skill (from `rex skill setup`) is tracked like the others. A skill from a GitHub repo goes in with `gh skill install <repo> <skill> --dir ~/.agents/skills` and stays tracked; `gh skill update` refreshes it. `gh skill` records each source in `agents/.skill-lock.json`, which is tracked too.
 
 ### Bring a new app under the repo
 
