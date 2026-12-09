@@ -32,6 +32,7 @@ stylua = "2.6.0"
 hyperfine = "2.0.0"
 "pipx:markitdown" = "0.1.10"  # web pages/docs -> markdown, installed with uv
 "npm:pele" = "1.13.0"  # Mermaid -> SVG library; bin/pele is its CLI
+"npm:@bypane/cli" = "0.5.0"  # companion pane for coding agents (needs node >= 24)
 
 # go dev tools (previously installed by setup-go)
 "go:golang.org/x/tools/gopls" = "0.24.0"

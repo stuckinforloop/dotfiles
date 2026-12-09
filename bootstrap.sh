@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # bootstrap - set up this machine from the dotfiles repo
-# Installs mise + stow, links app directories into ~/.config, installs tools with mise.
+# Installs mise, links app directories into ~/.config, installs tools with mise.
 
 set -euo pipefail
 
 DOTFILES="$(cd "$(dirname "$0")" && pwd)"
 PREFIX="$HOME/.local"
-STOW_VERSION="2.4.1"
 export PATH="$PREFIX/bin:$PATH"
 
 # Machine profile (home, work), stored in the untracked .profile. MISE_ENV
@@ -23,10 +22,10 @@ Usage: bootstrap.sh <command> [options] [packages...]
 Commands:
   install [profile]   Full setup: profile, deps, link, tools (safe to re-run)
   profile [name]      Show the profile, or switch to <name> (home, work)
-  deps                Install mise and GNU stow into ~/.local/bin
+  deps                Install mise into ~/.local/bin
   link [pkg...]       Link packages (default: all)
   unlink [pkg...]     Remove package links (default: all)
-  tools               Install tools from mise/config.toml + config.<profile>.toml
+  tools               Install mise tools, gh extensions and Claude MCP servers
   status              Show deps, link state per package, missing tools
 
 Options:
@@ -34,7 +33,8 @@ Options:
   -h, --help          Show this help
 
 Packages: $(packages | tr '\n' ' ')
-  <app> -> ~/.config/<app>, bin/* -> ~/.local/bin/*, agents -> ~/.agents
+  <app> -> ~/.config/<app>, bin/* -> ~/.local/bin/*, agents -> ~/.agents,
+  gemini -> ~/.gemini (plain symlinks, relative to \$HOME)
 
 Profiles: $(profiles | tr '\n' ' ')
   <app>/profiles/<profile>.<ext> is linked as <app>/profiles/active.<ext>;
@@ -54,7 +54,7 @@ EOF
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 die() { echo "bootstrap: $*" >&2; exit 1; }
 
-# Each top-level directory is a package: an app directory, bin, or agents.
+# Each top-level directory is a package: an app directory, bin, agents or gemini.
 packages() {
     local dir
     for dir in "$DOTFILES"/*/; do basename "$dir"; done
@@ -82,104 +82,98 @@ install_deps() {
         log "installing mise"
         curl -fsSL https://mise.run | MISE_INSTALL_PATH="$PREFIX/bin/mise" sh
     fi
-
-    if command -v stow >/dev/null; then
-        echo "stow: $(stow --version)"
-    elif [[ -n "$DRY_RUN" ]]; then
-        echo "would build GNU stow $STOW_VERSION -> $PREFIX/bin/stow"
-    else
-        # stow is not in mise's registry; build it from GNU source.
-        log "installing GNU stow $STOW_VERSION"
-        local tmp
-        tmp="$(mktemp -d)"
-        trap 'rm -rf "$tmp"' EXIT
-        curl -fsSL "https://ftp.gnu.org/gnu/stow/stow-$STOW_VERSION.tar.gz" | tar -xz -C "$tmp"
-        (cd "$tmp/stow-$STOW_VERSION" && ./configure --prefix="$PREFIX" >/dev/null && make install >/dev/null)
-    fi
 }
 
-# Directories that must stay real. stow links a whole directory when the target
-# doesn't exist yet; these are shared with other apps and installers.
-SHARED_DIRS=("$HOME/.config" "$HOME/.local/bin")
+# Each package is one link to its whole directory, so the repo is the live
+# config. FILE_PACKAGES are the exception: other installers share
+# ~/.local/bin, so bin gets one link per file.
+FILE_PACKAGES=(bin)
 
-# Packages with their own target directory; every other package is an app.
-OWN_TARGET_PACKAGES=(bin)
-
-# Packages linked whole as their target: ~/.agents is the shared agent home
-# (global skills) that pi and Claude Code (through claude/skills) read.
-DIR_PACKAGES=(agents)
-
-# Where a package's files land.
+# Where a package's directory (or, for FILE_PACKAGES, its files) lands.
 target_of() {
     case "$1" in
         bin) echo "$HOME/.local/bin" ;;
-        agents) echo "$HOME/.agents" ;;
+        agents) echo "$HOME/.agents" ;;  # shared agent home: global skills
+        gemini) echo "$HOME/.gemini" ;;  # Antigravity's fixed home
         *) echo "$HOME/.config/$1" ;;
     esac
 }
 
-# stow invocations:
-#   - the repo itself is one stow package targeting ~/.config, so each app
-#     directory becomes ~/.config/<app> (.stow-local-ignore skips repo files);
-#     a subset is selected by ignoring the other app directories.
-#   - bin is a normal package targeting ~/.local/bin, which other installers share.
-#   - DIR_PACKAGES are plain links (stow can't link its own target directory).
-run_stow() {
-    local action="$1"; shift
-    command -v stow >/dev/null || die "stow not installed (run: bootstrap.sh deps)"
-    local pkgs pkg p apps=() own=() dirs=() skip=() flags=()
-    pkgs=($(resolve_packages "$@"))
-    log "$action: ${pkgs[*]}"
-    [[ -n "$DRY_RUN" ]] || mkdir -p "${SHARED_DIRS[@]}"
-
-    case "$action" in
-        link)   flags+=(--restow) ;;
-        unlink) flags+=(--delete) ;;
-    esac
-    [[ -n "$DRY_RUN" ]] && flags+=(--simulate --verbose)
-
-    for pkg in "${pkgs[@]}"; do
-        if [[ " ${OWN_TARGET_PACKAGES[*]} " == *" $pkg "* ]]; then
-            own+=("$pkg")
-        elif [[ " ${DIR_PACKAGES[*]} " == *" $pkg "* ]]; then
-            dirs+=("$pkg")
-        else
-            apps+=("$pkg")
-        fi
-    done
-
-    if [[ ${#apps[@]} -gt 0 ]]; then
-        for p in $(packages); do
-            [[ " ${apps[*]} " == *" $p "* ]] || skip+=(--ignore="^$p\$")  # stow matches names, not paths
+# "<source>\t<link>" for each link a package makes.
+links_of() {
+    local pkg="$1" f
+    if [[ " ${FILE_PACKAGES[*]} " == *" $pkg "* ]]; then
+        for f in "$DOTFILES/$pkg"/*; do
+            [[ -f "$f" ]] && printf '%s\t%s\n' "$f" "$(target_of "$pkg")/$(basename "$f")"
         done
-        stow --dir="$(dirname "$DOTFILES")" --target="$HOME/.config" \
-            "${flags[@]}" ${skip[@]+"${skip[@]}"} "$(basename "$DOTFILES")"
+    else
+        printf '%s\t%s\n' "$DOTFILES/$pkg" "$(target_of "$pkg")"
     fi
-    for pkg in ${own[@]+"${own[@]}"}; do
-        stow --dir="$DOTFILES" --target="$(target_of "$pkg")" "${flags[@]}" "$pkg"
-    done
-    for pkg in ${dirs[@]+"${dirs[@]}"}; do
-        link_dir "$action" "$pkg"
+}
+
+# The text of a link to <source> at <link>: relative inside $HOME, such as
+# ../workspaces/dotfiles/fish from ~/.config, else absolute.
+link_text() {
+    local src="$1" dir up=""
+    [[ "$src" == "$HOME"/* ]] || { echo "$src"; return; }
+    dir="$(dirname "$2")"
+    dir="${dir#"$HOME"}"
+    while [[ -n "$dir" ]]; do up+="../"; dir="${dir%/*}"; done
+    echo "$up${src#"$HOME/"}"
+}
+
+is_our_link() { [[ -L "$2" && "$(readlink "$2")" == "$(link_text "$1" "$2")" ]]; }
+
+# Remove links into the repo whose source is gone, such as a deleted script.
+prune_links() {
+    local dir link
+    for dir in "$HOME" "$HOME/.config" "$HOME/.local/bin"; do
+        for link in "$dir"/* "$dir"/.[!.]*; do
+            [[ -L "$link" && ! -e "$link" ]] || continue
+            [[ "$(readlink "$link")" == "$(link_text "$DOTFILES" "$link")"/* ]] || continue
+            echo "remove ${link/#$HOME/~} (source is gone)"
+            [[ -n "$DRY_RUN" ]] || rm "$link"
+        done
     done
 }
 
-# Link (or unlink) a DIR_PACKAGES entry as its whole target directory.
-link_dir() {
-    local action="$1" pkg="$2" target src
-    target="$(target_of "$pkg")"
-    src="${DOTFILES#"$HOME/"}/$pkg"  # relative to $HOME, like stow's links
-    if [[ "$action" == unlink ]]; then
-        [[ -L "$target" && "$(readlink "$target")" == "$src" ]] || return 0
-        echo "remove ${target/#$HOME/~}"
-        [[ -n "$DRY_RUN" ]] || rm "$target"
-    elif [[ -L "$target" && "$(readlink "$target")" == "$src" ]]; then
-        return 0
-    elif [[ -e "$target" || -L "$target" ]]; then
-        die "${target/#$HOME/~} exists; move its contents into $pkg/, remove it, then link again"
-    else
-        echo "${target/#$HOME/~} -> $src"
-        [[ -n "$DRY_RUN" ]] || ln -s "$src" "$target"
+# Link or unlink packages. link changes nothing when a target exists and is
+# not our link; unlink removes only our links.
+run_links() {
+    local action="$1"; shift
+    local pkgs pkg src link conflicts=()
+    pkgs=($(resolve_packages "$@"))
+    log "$action: ${pkgs[*]}"
+    local pairs=()
+    for pkg in "${pkgs[@]}"; do
+        while IFS= read -r link; do pairs+=("$link"); done < <(links_of "$pkg")
+    done
+
+    if [[ "$action" == link ]]; then
+        for link in "${pairs[@]}"; do
+            src="${link%%$'\t'*}" link="${link#*$'\t'}"
+            if [[ -e "$link" || -L "$link" ]] && ! is_our_link "$src" "$link"; then
+                conflicts+=("${link/#$HOME/~}")
+            fi
+        done
+        if [[ ${#conflicts[@]} -gt 0 ]]; then
+            printf '  %s\n' "${conflicts[@]}" >&2
+            die "these exist and are not links to the repo; move their contents into the repo, remove them, then link again"
+        fi
+        prune_links
     fi
+
+    for link in "${pairs[@]}"; do
+        src="${link%%$'\t'*}" link="${link#*$'\t'}"
+        if [[ "$action" == unlink ]]; then
+            is_our_link "$src" "$link" || continue
+            echo "remove ${link/#$HOME/~}"
+            [[ -n "$DRY_RUN" ]] || rm "$link"
+        elif ! is_our_link "$src" "$link"; then
+            echo "${link/#$HOME/~} -> $(link_text "$src" "$link")"
+            [[ -n "$DRY_RUN" ]] || { mkdir -p "$(dirname "$link")"; ln -s "$(link_text "$src" "$link")" "$link"; }
+        fi
+    done
 }
 
 # Profile names: every <app>/profiles/<name>.<ext> and mise/config.<name>.toml.
@@ -239,23 +233,47 @@ missing_gh_extensions() {
     done
 }
 
+# Claude Code MCP servers, "<name> <command...>". Claude keeps user-scope
+# servers in claude/.claude.json, next to its state (git-ignored), so `tools`
+# registers them. pi and agy read MCP servers from tracked files.
+CLAUDE_MCP_SERVERS=("bypane bypane mcp")
+CLAUDE_JSON="$DOTFILES/claude/.claude.json"
+
+# Print the CLAUDE_MCP_SERVERS entries that Claude doesn't have.
+missing_claude_mcp() {
+    local entry
+    for entry in "${CLAUDE_MCP_SERVERS[@]}"; do
+        plutil -extract "mcpServers.${entry%% *}" json -o /dev/null "$CLAUDE_JSON" 2>/dev/null ||
+            echo "$entry"
+    done
+}
+
 install_tools() {
     command -v mise >/dev/null || die "mise not installed (run: bootstrap.sh deps)"
     log "tools"
     mise install --yes ${DRY_RUN:+--dry-run}
-    command -v gh >/dev/null || return 0
-    local ext
-    for ext in $(missing_gh_extensions); do
-        echo "gh extension: $ext"
-        [[ -n "$DRY_RUN" ]] || gh extension install "$ext"
-    done
+    local ext entry
+    if command -v gh >/dev/null; then
+        for ext in $(missing_gh_extensions); do
+            echo "gh extension: $ext"
+            [[ -n "$DRY_RUN" ]] || gh extension install "$ext"
+        done
+    fi
+    if command -v claude >/dev/null; then
+        while IFS= read -r entry; do
+            [[ -n "$entry" ]] || continue
+            echo "claude mcp: $entry"
+            # shellcheck disable=SC2086 # entry is "<name> <command...>"
+            [[ -n "$DRY_RUN" ]] || CLAUDE_CONFIG_DIR="$DOTFILES/claude" \
+                claude mcp add -s user ${entry%% *} -- ${entry#* } >/dev/null
+        done < <(missing_claude_mcp)
+    fi
 }
 
 show_status() {
     local pkg file target linked total missing
     echo "Deps:"
     printf '  %-6s %s\n' mise "$(command -v mise >/dev/null && mise --version || echo 'not installed')"
-    printf '  %-6s %s\n' stow "$(command -v stow >/dev/null && stow --version || echo 'not installed')"
 
     echo "Profile:"
     echo "  $(show_profile)"
@@ -291,6 +309,10 @@ show_status() {
     if command -v gh >/dev/null; then
         missing="$(missing_gh_extensions)"
         [[ -z "$missing" ]] || sed 's/^/  missing gh extension: /' <<<"$missing"
+    fi
+    if command -v claude >/dev/null; then
+        missing="$(missing_claude_mcp)"
+        [[ -z "$missing" ]] || sed 's/^/  missing claude mcp: /' <<<"$missing"
     fi
 }
 
@@ -332,7 +354,7 @@ case "$cmd" in
             die "no profile set (run: bootstrap.sh install <$(profiles | paste -sd '|' -)>)"
         fi
         install_deps
-        run_stow link
+        run_links link
         install_tools
         log "done; open a new fish shell"
         ;;
@@ -340,7 +362,7 @@ case "$cmd" in
         install_deps
         ;;
     link|unlink)
-        run_stow "$cmd" "$@"
+        run_links "$cmd" "$@"
         ;;
     tools)
         install_tools

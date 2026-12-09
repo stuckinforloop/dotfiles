@@ -5,7 +5,7 @@ description: Change this dotfiles repo. Use to add, upgrade or remove a tool; ad
 
 # Working on the dotfiles
 
-Stow links each top-level app directory whole into `~/.config/<app>`, so the repo **is** the live config: an edit here takes effect at once, and every file an app writes lands in the working tree. mise installs every dev tool. Fish is the only shell.
+`bootstrap.sh` links each top-level directory whole with a plain symlink (`fish/` as `~/.config/fish`), so the repo **is** the live config: an edit here takes effect at once, and every file an app writes lands in the working tree. mise installs every dev tool. Fish is the only shell.
 
 The environment is the source of truth for state; read it instead of guessing:
 
@@ -50,17 +50,19 @@ Follow the section for each branch the change touches.
 Edit the file in `<app>/` (it is the live file). Then sort every new path in `git status` across the **boundary**: `.gitignore` separates config from app state.
 
 - `fish`, `git`, `nvim`, `mise`, `rex`: tracked by default; state files are listed one by one.
-- `gh`, `pi`, `claude`: allowlists (`dir/*`, then `!config-file`), because those apps keep logins, sessions and caches next to config.
+- `gh`, `pi`, `claude`, `gemini`: allowlists (`dir/*`, then `!config-file`), because those apps keep logins, sessions and caches next to config.
 
-**Agent rules** for pi and Claude Code live in one file, `pi/agent/AGENTS.md`; `claude/CLAUDE.md` links to it (Claude reads only `CLAUDE.md` for global rules). Edit the rules there, never through the link.
+**Agent rules** for pi, Claude Code and Antigravity (agy) live in one file, `pi/agent/AGENTS.md`; `claude/CLAUDE.md` and `gemini/AGENTS.md` link to it (Claude reads only `CLAUDE.md` for global rules). Edit the rules there, never through a link.
 
-**Global skills** for both agents live in `agents/skills/<name>/`: `~/.agents` links to `agents/`, pi reads `~/.agents/skills`, and `claude/skills` links to `agents/skills`. Claude's claude.ai skill and plugin sync stays off (`syncClaudeAiSkills`, `syncClaudeAiPlugins`), so synced skills never land in the shared folder. The Rex skill (from `rex skill setup`) is tracked like the others. A skill from a GitHub repo goes in with `gh skill install <repo> <skill> --dir ~/.agents/skills` and stays tracked; `gh skill update` refreshes it. `gh skill` records each source in `agents/.skill-lock.json`, which is tracked too.
+**Global skills** for all three agents live in `agents/skills/<name>/`: `~/.agents` links to `agents/`, pi reads `~/.agents/skills`, and `claude/skills` and `gemini/config/skills` link to `agents/skills`. Antigravity has no config-dir variable, so `~/.gemini` itself links to `gemini/` (see `target_of` in `bootstrap.sh`). agy rereads rules and skills before each turn; check with `/skills` in agy. Claude's claude.ai skill and plugin sync stays off (`syncClaudeAiSkills`, `syncClaudeAiPlugins`), so synced skills never land in the shared folder. The Rex skill (from `rex skill setup`) is tracked like the others. A skill from a GitHub repo goes in with `gh skill install <repo> <skill> --dir ~/.agents/skills` and stays tracked; `gh skill update` refreshes it. `gh skill` records each source in `agents/.skill-lock.json`, which is tracked too.
+
+**MCP servers and hooks** for an agent tool go in each agent's tracked config: agy in `gemini/config/mcp_config.json` and `gemini/config/hooks.json`, Claude hooks in `claude/settings.json`. Claude keeps user MCP servers in the git-ignored `claude/.claude.json`, so add them to `CLAUDE_MCP_SERVERS` in `bootstrap.sh` and run `./bootstrap.sh tools`. pi has no MCP support; it uses the tool's CLI through its skill. A tool's own setup command (such as `bypane setup`) writes to `~/.claude`, not `CLAUDE_CONFIG_DIR`, so write these files by hand.
 
 ### Bring a new app under the repo
 
-1. Move `~/.config/<app>` to `<app>/` in the repo, then `./bootstrap.sh link <app>`. An app that defaults to a dotdir in `$HOME` moves to `~/.config/<app>` through its own config-dir variable, set in `fish/config.fish` (Claude Code: `CLAUDE_CONFIG_DIR`).
+1. Move `~/.config/<app>` to `<app>/` in the repo, then `./bootstrap.sh link <app>`. An app that defaults to a dotdir in `$HOME` moves to `~/.config/<app>` through its own config-dir variable, set in `fish/config.fish` (Claude Code: `CLAUDE_CONFIG_DIR`). An app with no such variable keeps its dotdir: add the package to `target_of` in `bootstrap.sh` (Antigravity: `gemini` -> `~/.gemini`).
 2. Sort every new path across the boundary. Use an allowlist when the app stores logins, sessions or caches.
-3. A repo file that is not app config (docs, scripts) at the top level needs an entry in `.stow-local-ignore`, or stow links it into `~/.config`.
+3. Every visible top-level directory is a package, and `bootstrap.sh` links it. Keep repo files that are not app config (docs, scripts) as top-level files or in a hidden directory, such as `.agents/`.
 
 Done when `./bootstrap.sh status` shows the package fully linked and `git status` lists only hand-edited config.
 

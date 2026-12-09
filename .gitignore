@@ -31,6 +31,21 @@ claude/*
 !claude/settings.json
 !claude/skills
 
+# gemini: allowlist; ~/.gemini is Antigravity's home (agy and the app), with
+# conversations, logs and caches next to config.
+# AGENTS.md links to pi/agent/AGENTS.md; config/skills links to agents/skills.
+gemini/*
+!gemini/AGENTS.md
+!gemini/config/
+gemini/config/*
+!gemini/config/skills
+!gemini/config/mcp_config.json
+!gemini/config/hooks.json
+!gemini/antigravity-cli/
+gemini/antigravity-cli/*
+!gemini/antigravity-cli/settings.json
+!gemini/antigravity-cli/keybindings.json
+
 
 # rex: written by `rex terminfo setup` with absolute paths
 rex/ssh_config
