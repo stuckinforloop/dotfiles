@@ -25,7 +25,7 @@ Commands:
   deps                Install mise into ~/.local/bin
   link [pkg...]       Link packages (default: all)
   unlink [pkg...]     Remove package links (default: all)
-  tools               Install tools from mise/config.toml + config.<profile>.toml
+  tools               Install mise tools, gh extensions and Claude MCP servers
   status              Show deps, link state per package, missing tools
 
 Options:
@@ -233,16 +233,41 @@ missing_gh_extensions() {
     done
 }
 
+# Claude Code MCP servers, "<name> <command...>". Claude keeps user-scope
+# servers in claude/.claude.json, next to its state (git-ignored), so `tools`
+# registers them. pi and agy read MCP servers from tracked files.
+CLAUDE_MCP_SERVERS=("bypane bypane mcp")
+CLAUDE_JSON="$DOTFILES/claude/.claude.json"
+
+# Print the CLAUDE_MCP_SERVERS entries that Claude doesn't have.
+missing_claude_mcp() {
+    local entry
+    for entry in "${CLAUDE_MCP_SERVERS[@]}"; do
+        plutil -extract "mcpServers.${entry%% *}" json -o /dev/null "$CLAUDE_JSON" 2>/dev/null ||
+            echo "$entry"
+    done
+}
+
 install_tools() {
     command -v mise >/dev/null || die "mise not installed (run: bootstrap.sh deps)"
     log "tools"
     mise install --yes ${DRY_RUN:+--dry-run}
-    command -v gh >/dev/null || return 0
-    local ext
-    for ext in $(missing_gh_extensions); do
-        echo "gh extension: $ext"
-        [[ -n "$DRY_RUN" ]] || gh extension install "$ext"
-    done
+    local ext entry
+    if command -v gh >/dev/null; then
+        for ext in $(missing_gh_extensions); do
+            echo "gh extension: $ext"
+            [[ -n "$DRY_RUN" ]] || gh extension install "$ext"
+        done
+    fi
+    if command -v claude >/dev/null; then
+        while IFS= read -r entry; do
+            [[ -n "$entry" ]] || continue
+            echo "claude mcp: $entry"
+            # shellcheck disable=SC2086 # entry is "<name> <command...>"
+            [[ -n "$DRY_RUN" ]] || CLAUDE_CONFIG_DIR="$DOTFILES/claude" \
+                claude mcp add -s user ${entry%% *} -- ${entry#* } >/dev/null
+        done < <(missing_claude_mcp)
+    fi
 }
 
 show_status() {
@@ -284,6 +309,10 @@ show_status() {
     if command -v gh >/dev/null; then
         missing="$(missing_gh_extensions)"
         [[ -z "$missing" ]] || sed 's/^/  missing gh extension: /' <<<"$missing"
+    fi
+    if command -v claude >/dev/null; then
+        missing="$(missing_claude_mcp)"
+        [[ -z "$missing" ]] || sed 's/^/  missing claude mcp: /' <<<"$missing"
     fi
 }
 

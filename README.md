@@ -13,7 +13,7 @@ git clone git@github.com:stuckinforloop/dotfiles.git ~/workspaces/dotfiles
 
 Then, in a new fish shell inside Rex: log in to Claude Code (`claude`, then `/login`), pi (`pi`, then `/login`) and Antigravity (`agy`). The Rex skill and Claude Code hook are tracked; run `rex skill setup` only after a Rex update changes them.
 
-`bootstrap.sh --help` lists the other commands (`deps`, `link`, `unlink`, `tools`, `profile`, `status`); `-n` previews any of them. `tools` also installs the gh extensions listed in `GH_EXTENSIONS` (`gh stack`).
+`bootstrap.sh --help` lists the other commands (`deps`, `link`, `unlink`, `tools`, `profile`, `status`); `-n` previews any of them. `tools` also installs the gh extensions listed in `GH_EXTENSIONS` (`gh stack`) and registers the Claude Code MCP servers listed in `CLAUDE_MCP_SERVERS` (`bypane`).
 
 ## Profiles
 
@@ -44,8 +44,9 @@ Each top-level directory is an app's config directory, linked whole: `fish/` bec
 | `rex`  | `~/.config/rex`  | everything (state lives in `~/Library/Application Support/rex`); `rex config reload` after edits |
 | `gh`   | `~/.config/gh`   | `config.yml` only |
 | `pi`   | `~/.config/pi`   | `agent/settings.json`, `agent/AGENTS.md` (global agent rules), `agent/mcp.json`, `agent/extensions/` |
-| `claude` | `~/.config/claude` (fish sets `CLAUDE_CONFIG_DIR`) | `settings.json`; `CLAUDE.md` links to `pi/agent/AGENTS.md` (one rules file) and `skills` links to `agents/skills` (one skills folder) |
-| `gemini` | `~/.gemini` (Antigravity has no config-dir variable) | `antigravity-cli/settings.json`, `antigravity-cli/keybindings.json`; `AGENTS.md` links to `pi/agent/AGENTS.md` and `config/skills` links to `agents/skills`, for agy and the Antigravity app |
+| `claude` | `~/.config/claude` (fish sets `CLAUDE_CONFIG_DIR`) | `settings.json` (with the bypane activity hooks); MCP servers live in the git-ignored `.claude.json`, so `bootstrap.sh tools` registers them; `CLAUDE.md` links to `pi/agent/AGENTS.md` (one rules file) and `skills` links to `agents/skills` (one skills folder) |
+| `gemini` | `~/.gemini` (Antigravity has no config-dir variable) | `antigravity-cli/settings.json`, `antigravity-cli/keybindings.json`, `config/mcp_config.json`, `config/hooks.json` (bypane MCP server and activity hooks); `AGENTS.md` links to `pi/agent/AGENTS.md` and `config/skills` links to `agents/skills`, for agy and the Antigravity app |
+| `bypane` | `~/.config/bypane` | `config.json` (pane layout, activity auto-open). [bypane](https://github.com/vladzima/bypane) is a companion pane for coding agents: its skill is in `agents/skills/bypane/`, Claude Code and agy get its MCP server and activity hooks, and pi uses its CLI. In Rex, fish sets a short `BYPANE_SESSION`, because the default key makes a socket path too long for macOS |
 | `bin`  | `~/.local/bin/*` | personal scripts (file links; the directory holds other binaries) |
 | `agents` | `~/.agents` | global agent skills in `agents/skills/`, read by pi, (through `claude/skills`) Claude Code and (through `gemini/config/skills`) Antigravity |
 

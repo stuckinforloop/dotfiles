@@ -39,6 +39,8 @@ gemini/*
 !gemini/config/
 gemini/config/*
 !gemini/config/skills
+!gemini/config/mcp_config.json
+!gemini/config/hooks.json
 !gemini/antigravity-cli/
 gemini/antigravity-cli/*
 !gemini/antigravity-cli/settings.json

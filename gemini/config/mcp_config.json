@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "bypane": {
+      "command": "bypane",
+      "args": ["mcp"]
+    }
+  }
+}

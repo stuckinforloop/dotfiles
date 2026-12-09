@@ -1,0 +1,18 @@
+{
+  "bypane": {
+    "SessionStart": [
+      { "type": "command", "command": "bypane hook agy 2>/dev/null || printf '{}'", "timeout": 5 }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "bypane hook agy 2>/dev/null || printf '{}'", "timeout": 5 }
+        ]
+      }
+    ],
+    "Stop": [
+      { "type": "command", "command": "bypane hook agy 2>/dev/null || printf '{}'", "timeout": 5 }
+    ]
+  }
+}
