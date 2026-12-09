@@ -28,12 +28,6 @@ set -gx CLAUDE_CONFIG_DIR "$XDG_CONFIG_HOME/claude"
 # gh never prompts or pages (agents run it)
 set -gx GH_PROMPT_DISABLED 1
 set -gx GH_PAGER cat
-# bypane: a short workspace key in Rex. Its default, rex-window_<uuid>, makes a
-# socket path under macOS's $TMPDIR longer than the 104-byte limit (EINVAL).
-# Agents, their hooks and MCP servers inherit it; bypane passes it to its pane.
-if set -q REX_BLOCK
-    set -gx BYPANE_SESSION rex-(string sub -s -12 -- $REX_BLOCK)
-end
 
 ## tool homes (binaries come from mise; these are for globally installed packages)
 ## GOPATH and GOBIN come from mise (mise/config.toml)
