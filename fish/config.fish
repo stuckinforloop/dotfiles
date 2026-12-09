@@ -13,6 +13,7 @@ alias ll ls
 alias vim nvim
 alias vi nvim
 alias ca "claude --dangerously-skip-permissions"
+alias ag "agy --dangerously-skip-permissions"
 
 # env vars
 ## xdg base variables (https://specifications.freedesktop.org/basedir/latest/)
