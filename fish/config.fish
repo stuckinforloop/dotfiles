@@ -79,3 +79,9 @@ end
 if status is-interactive
     zoxide init fish | source
 end
+
+# Rex: its rex binary first on PATH, also for commands Rex starts (`rex run -- claude`),
+# so agent hooks that call `rex` work. Must stay last: the PATH changes above prepend.
+if set -q REX_BIN_DIR
+    fish_add_path --path --prepend --move $REX_BIN_DIR
+end

@@ -41,7 +41,7 @@ Each top-level directory is an app's config directory, linked whole: `fish/` bec
 | `git`  | `~/.config/git`  | everything |
 | `nvim` | `~/.config/nvim` | everything |
 | `mise` | `~/.config/mise` | everything |
-| `rex`  | `~/.config/rex`  | everything (state lives in `~/Library/Application Support/rex`); `rex config reload` after edits |
+| `rex`  | `~/.config/rex`  | everything (state lives in `~/Library/Application Support/rex`); `rex config reload` after edits; `resume.lua` lets pi and Claude Code resume after a server restart |
 | `gh`   | `~/.config/gh`   | `config.yml` only |
 | `pi`   | `~/.config/pi`   | `agent/settings.json`, `agent/AGENTS.md` (global agent rules), `agent/mcp.json`, `agent/extensions/` |
 | `claude` | `~/.config/claude` (fish sets `CLAUDE_CONFIG_DIR`) | `settings.json` (with the bypane activity hooks); MCP servers live in the git-ignored `.claude.json`, so `bootstrap.sh tools` registers them; `CLAUDE.md` links to `pi/agent/AGENTS.md` (one rules file) and `skills` links to `agents/skills` (one skills folder) |

@@ -44,6 +44,7 @@ hyperfine = "2.0.0"
 "go:github.com/fatih/gomodifytags" = "1.17.0"
 "go:github.com/josharian/impl" = "1.5.0"
 "go:github.com/cweill/gotests/gotests" = "1.10.0"
+antigravity-cli = "latest"
 
 [env]
 # Helium (Chromium) for Ultimate's screenshot/browser tools

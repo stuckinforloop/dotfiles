@@ -1,41 +1,60 @@
 {
-  "version": 3,
+  "dismissed": {
+    "findSkillsPrompt": true
+  },
+  "lastSelectedAgents": [
+    "amp",
+    "cline",
+    "codex",
+    "cursor",
+    "droid",
+    "fx",
+    "gemini-cli",
+    "github-copilot",
+    "kilo",
+    "kimi-code-cli",
+    "opencode",
+    "pi",
+    "warp",
+    "zed"
+  ],
   "skills": {
     "gh-stack": {
+      "installedAt": "2026-12-05T08:57:05Z",
+      "skillFolderHash": "1f58c48379bc9fcab68e8a37cb41aad3ad937419",
+      "skillPath": "skills/gh-stack/SKILL.md",
       "source": "github/gh-stack",
       "sourceType": "github",
       "sourceUrl": "https://github.com/github/gh-stack.git",
-      "skillPath": "skills/gh-stack/SKILL.md",
-      "skillFolderHash": "1f58c48379bc9fcab68e8a37cb41aad3ad937419",
-      "installedAt": "2026-12-05T08:57:05Z",
       "updatedAt": "2026-12-05T08:57:05Z"
     },
     "librarian": {
+      "installedAt": "2026-12-05T09:56:40Z",
+      "skillFolderHash": "d9c9e4f484d7aed8b71f0e9dda7b0abddbdf6b13",
+      "skillPath": "skills/librarian/SKILL.md",
       "source": "mitsuhiko/agent-stuff",
       "sourceType": "github",
       "sourceUrl": "https://github.com/mitsuhiko/agent-stuff.git",
-      "skillPath": "skills/librarian/SKILL.md",
-      "skillFolderHash": "d9c9e4f484d7aed8b71f0e9dda7b0abddbdf6b13",
-      "installedAt": "2026-12-05T09:56:40Z",
       "updatedAt": "2026-12-05T09:56:40Z"
     },
     "productivity/writing-for-agents": {
+      "installedAt": "2026-12-05T09:56:37Z",
+      "skillFolderHash": "ad2925850efb8973a72d2e666f7a975f9a2d4a9b",
+      "skillPath": "skills/productivity/writing-for-agents/SKILL.md",
       "source": "mattpocock/skills",
       "sourceType": "github",
       "sourceUrl": "https://github.com/mattpocock/skills.git",
-      "skillPath": "skills/productivity/writing-for-agents/SKILL.md",
-      "skillFolderHash": "ad2925850efb8973a72d2e666f7a975f9a2d4a9b",
-      "installedAt": "2026-12-05T09:56:37Z",
       "updatedAt": "2026-12-05T09:56:37Z"
     },
     "show-me/show-me": {
+      "installedAt": "2026-12-05T09:11:25Z",
+      "skillFolderHash": "362200ac2fb3c17b765049444e88de73767e6d08",
+      "skillPath": "plugins/show-me/skills/show-me/SKILL.md",
       "source": "humanlayer/skills",
       "sourceType": "github",
       "sourceUrl": "https://github.com/humanlayer/skills.git",
-      "skillPath": "plugins/show-me/skills/show-me/SKILL.md",
-      "skillFolderHash": "362200ac2fb3c17b765049444e88de73767e6d08",
-      "installedAt": "2026-12-05T09:11:25Z",
       "updatedAt": "2026-12-05T09:11:25Z"
     }
-  }
+  },
+  "version": 3
 }
