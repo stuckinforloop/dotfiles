@@ -25,6 +25,7 @@ set -gx XDG_DATA_HOME "$HOME/.local/share"
 set -gx EDITOR nvim
 set -gx PI_CODING_AGENT_DIR "$XDG_CONFIG_HOME/pi/agent"
 set -gx CLAUDE_CONFIG_DIR "$XDG_CONFIG_HOME/claude"
+set -gx T3CODE_HOME "$XDG_CONFIG_HOME/t3"
 # gh never prompts or pages (agents run it)
 set -gx GH_PROMPT_DISABLED 1
 set -gx GH_PAGER cat

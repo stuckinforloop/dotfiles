@@ -33,7 +33,7 @@ bootstrap.sh profile work         # switch: relink, then `bootstrap.sh tools`, `
 
 ## Layout
 
-Each top-level directory is an app's config directory, linked whole: `fish/` becomes `~/.config/fish`, `bin/*` goes into `~/.local/bin`, `agents/` becomes `~/.agents`, and `gemini/` becomes `~/.gemini`.
+Each top-level directory is an app's config directory, linked whole: `fish/` becomes `~/.config/fish`, `bin/*` goes into `~/.local/bin`, `agents/` becomes `~/.agents`, `gemini/` becomes `~/.gemini`, and `launchd/*` goes into `~/Library/LaunchAgents`.
 
 | package | links | tracked |
 |---|---|---|
@@ -48,6 +48,8 @@ Each top-level directory is an app's config directory, linked whole: `fish/` bec
 | `gemini` | `~/.gemini` (Antigravity has no config-dir variable) | `antigravity-cli/settings.json`, `antigravity-cli/keybindings.json`, `config/mcp_config.json`, `config/hooks.json` (bypane MCP server and activity hooks); `AGENTS.md` links to `pi/agent/AGENTS.md` and `config/skills` links to `agents/skills`, for agy and the Antigravity app |
 | `bypane` | `~/.config/bypane` | `config.json` (pane layout, activity auto-open). [bypane](https://github.com/vladzima/bypane) is a companion pane for coding agents: its skill is in `agents/skills/bypane/`, pi, Claude Code and agy get its MCP server, and Claude Code and agy also get its activity hooks (pi has no bypane hooks, so the agent pushes milestones) |
 | `bin`  | `~/.local/bin/*` | personal scripts (file links; the directory holds other binaries) |
+| `launchd` | `~/Library/LaunchAgents/*` | macOS login LaunchAgent that exports `T3CODE_HOME`, `CLAUDE_CONFIG_DIR`, and `PI_CODING_AGENT_DIR` for GUI apps |
+| `t3`   | `~/.config/t3` (fish + LaunchAgent set `T3CODE_HOME`) | `userdata/settings.json`, `userdata/client-settings.json`, `userdata/keybindings.json` (allowlist; runtime, SQLite DBs, secrets, caches, and worktrees are git-ignored) |
 | `agents` | `~/.agents` | global agent skills in `agents/skills/`, read by pi, (through `claude/skills`) Claude Code and (through `gemini/config/skills`) Antigravity |
 
 Every visible top-level directory is a package; repo files (README, `bootstrap.sh`) and repo-only agent config (`.agents/`, `.claude/`) stay out. `target_of` in `bootstrap.sh` maps each package to its target. The links are relative to `$HOME` (`~/.config/fish -> ../workspaces/dotfiles/fish`). `link` changes nothing when a target exists and is not a link to the repo, and it removes links whose source is gone (a deleted script); `unlink` removes only links to the repo. App state and secrets written into linked directories live in the repo folder but are git-ignored (see `.gitignore`). `~/.config` and `~/.local/bin` stay real directories, shared with other apps and installers.

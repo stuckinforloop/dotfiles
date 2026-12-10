@@ -34,7 +34,7 @@ Options:
 
 Packages: $(packages | tr '\n' ' ')
   <app> -> ~/.config/<app>, bin/* -> ~/.local/bin/*, agents -> ~/.agents,
-  gemini -> ~/.gemini (plain symlinks, relative to \$HOME)
+  gemini -> ~/.gemini, launchd/* -> ~/Library/LaunchAgents/* (plain symlinks, relative to \$HOME)
 
 Profiles: $(profiles | tr '\n' ' ')
   <app>/profiles/<profile>.<ext> is linked as <app>/profiles/active.<ext>;
@@ -85,9 +85,9 @@ install_deps() {
 }
 
 # Each package is one link to its whole directory, so the repo is the live
-# config. FILE_PACKAGES are the exception: other installers share
-# ~/.local/bin, so bin gets one link per file.
-FILE_PACKAGES=(bin)
+# config. FILE_PACKAGES are the exception: other installers or macOS share
+# their target dir, so they get one link per file.
+FILE_PACKAGES=(bin launchd)
 
 # Where a package's directory (or, for FILE_PACKAGES, its files) lands.
 target_of() {
@@ -95,6 +95,7 @@ target_of() {
         bin) echo "$HOME/.local/bin" ;;
         agents) echo "$HOME/.agents" ;;  # shared agent home: global skills
         gemini) echo "$HOME/.gemini" ;;  # Antigravity's fixed home
+        launchd) echo "$HOME/Library/LaunchAgents" ;;  # macOS login env for GUI apps
         *) echo "$HOME/.config/$1" ;;
     esac
 }
@@ -127,7 +128,8 @@ is_our_link() { [[ -L "$2" && "$(readlink "$2")" == "$(link_text "$1" "$2")" ]];
 # Remove links into the repo whose source is gone, such as a deleted script.
 prune_links() {
     local dir link
-    for dir in "$HOME" "$HOME/.config" "$HOME/.local/bin"; do
+    for dir in "$HOME" "$HOME/.config" "$HOME/.local/bin" "$HOME/Library/LaunchAgents"; do
+        [[ -d "$dir" ]] || continue
         for link in "$dir"/* "$dir"/.[!.]*; do
             [[ -L "$link" && ! -e "$link" ]] || continue
             [[ "$(readlink "$link")" == "$(link_text "$DOTFILES" "$link")"/* ]] || continue
@@ -167,11 +169,24 @@ run_links() {
         src="${link%%$'\t'*}" link="${link#*$'\t'}"
         if [[ "$action" == unlink ]]; then
             is_our_link "$src" "$link" || continue
+            if [[ "$link" == "$HOME/Library/LaunchAgents/"*.plist && "$(uname)" == Darwin ]]; then
+                echo "bootout ${link/#$HOME/~}"
+                [[ -n "$DRY_RUN" ]] || launchctl bootout "gui/$(id -u)" "$link" 2>/dev/null || true
+            fi
             echo "remove ${link/#$HOME/~}"
             [[ -n "$DRY_RUN" ]] || rm "$link"
-        elif ! is_our_link "$src" "$link"; then
-            echo "${link/#$HOME/~} -> $(link_text "$src" "$link")"
-            [[ -n "$DRY_RUN" ]] || { mkdir -p "$(dirname "$link")"; ln -s "$(link_text "$src" "$link")" "$link"; }
+        else
+            if ! is_our_link "$src" "$link"; then
+                echo "${link/#$HOME/~} -> $(link_text "$src" "$link")"
+                [[ -n "$DRY_RUN" ]] || { mkdir -p "$(dirname "$link")"; ln -s "$(link_text "$src" "$link")" "$link"; }
+            fi
+            if [[ "$link" == "$HOME/Library/LaunchAgents/"*.plist && "$(uname)" == Darwin ]]; then
+                echo "bootstrap ${link/#$HOME/~}"
+                if [[ -z "$DRY_RUN" ]]; then
+                    launchctl bootout "gui/$(id -u)" "$link" 2>/dev/null || true
+                    launchctl bootstrap "gui/$(id -u)" "$link"
+                fi
+            fi
         fi
     done
 }
