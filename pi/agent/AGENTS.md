@@ -66,7 +66,7 @@ Commits are signed through 1Password. Never skip signing.
 
 - Push branches and open pull requests when the work is ready. You don't need to ask first.
 - Open pull requests ready for review, not as drafts: `gh pr create` without `--draft`, and `gh stack submit --auto --open`.
-- The title uses the commit subject format, and the body uses the commit body style. A squash merge turns the title and body into the commit on the trunk.
+- The title uses the commit subject format, and the body uses the commit body style with one unwrapped line per paragraph (GitHub turns single line breaks into hard breaks). A squash merge turns the title and body into the commit on the trunk.
 - Use the `show-me` skill when you write a pull request description. Add the smallest views that show the change at a glance: a `diff` of a call tree, file tree or component tree, pseudocode, or a Mermaid diagram. GitHub renders Markdown only, so don't use HTML artifacts there.
 - Rebase stacks with `gh stack rebase`, not with the button on GitHub. Rebases on GitHub make unsigned commits.
 
