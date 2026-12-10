@@ -34,7 +34,7 @@ Options:
 
 Packages: $(packages | tr '\n' ' ')
   <app> -> ~/.config/<app>, bin/* -> ~/.local/bin/*, agents -> ~/.agents,
-  gemini -> ~/.gemini (plain symlinks, relative to \$HOME)
+  gemini -> ~/.gemini, t3/* -> ~/.t3/userdata/* (plain symlinks, relative to \$HOME)
 
 Profiles: $(profiles | tr '\n' ' ')
   <app>/profiles/<profile>.<ext> is linked as <app>/profiles/active.<ext>;
@@ -85,9 +85,9 @@ install_deps() {
 }
 
 # Each package is one link to its whole directory, so the repo is the live
-# config. FILE_PACKAGES are the exception: other installers share
-# ~/.local/bin, so bin gets one link per file.
-FILE_PACKAGES=(bin)
+# config. FILE_PACKAGES are the exception: other installers or heavy runtime
+# state share their target dir, so they get one link per file.
+FILE_PACKAGES=(bin t3)
 
 # Where a package's directory (or, for FILE_PACKAGES, its files) lands.
 target_of() {
@@ -95,6 +95,7 @@ target_of() {
         bin) echo "$HOME/.local/bin" ;;
         agents) echo "$HOME/.agents" ;;  # shared agent home: global skills
         gemini) echo "$HOME/.gemini" ;;  # Antigravity's fixed home
+        t3) echo "$HOME/.t3/userdata" ;; # T3 Code GUI & CLI shared userdata
         *) echo "$HOME/.config/$1" ;;
     esac
 }
@@ -127,7 +128,8 @@ is_our_link() { [[ -L "$2" && "$(readlink "$2")" == "$(link_text "$1" "$2")" ]];
 # Remove links into the repo whose source is gone, such as a deleted script.
 prune_links() {
     local dir link
-    for dir in "$HOME" "$HOME/.config" "$HOME/.local/bin"; do
+    for dir in "$HOME" "$HOME/.config" "$HOME/.local/bin" "$HOME/.t3/userdata"; do
+        [[ -d "$dir" ]] || continue
         for link in "$dir"/* "$dir"/.[!.]*; do
             [[ -L "$link" && ! -e "$link" ]] || continue
             [[ "$(readlink "$link")" == "$(link_text "$DOTFILES" "$link")"/* ]] || continue

@@ -58,7 +58,7 @@ Edit the file in `<app>/` (it is the live file). Then sort every new path in `gi
 
 ### Bring a new app under the repo
 
-1. Move `~/.config/<app>` to `<app>/` in the repo, then `./bootstrap.sh link <app>`. An app that defaults to a dotdir in `$HOME` moves to `~/.config/<app>` through its own config-dir variable, set in `fish/config.fish` (Claude Code: `CLAUDE_CONFIG_DIR`). An app with no such variable keeps its dotdir: add the package to `target_of` in `bootstrap.sh` (Antigravity: `gemini` -> `~/.gemini`).
+1. Move `~/.config/<app>` to `<app>/` in the repo, then `./bootstrap.sh link <app>`. An app that defaults to a dotdir in `$HOME` moves to `~/.config/<app>` through its own config-dir variable, set in `fish/config.fish` (Claude Code: `CLAUDE_CONFIG_DIR`). An app with no such variable (or a GUI app that doesn't read shell env) keeps its dotdir: add the package to `target_of` in `bootstrap.sh` (Antigravity: `gemini` -> `~/.gemini`). When the target directory also holds heavy runtime state, databases or worktrees (T3 Code: `t3` -> `~/.t3/userdata`), add it to `FILE_PACKAGES` and `prune_links` so only tracked config files link.
 2. Sort every new path across the boundary. Use an allowlist when the app stores logins, sessions or caches.
 3. Every visible top-level directory is a package, and `bootstrap.sh` links it. Keep repo files that are not app config (docs, scripts) as top-level files or in a hidden directory, such as `.agents/`.
 

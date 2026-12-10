@@ -33,7 +33,7 @@ bootstrap.sh profile work         # switch: relink, then `bootstrap.sh tools`, `
 
 ## Layout
 
-Each top-level directory is an app's config directory, linked whole: `fish/` becomes `~/.config/fish`, `bin/*` goes into `~/.local/bin`, `agents/` becomes `~/.agents`, and `gemini/` becomes `~/.gemini`.
+Each top-level directory is an app's config directory, linked whole: `fish/` becomes `~/.config/fish`, `bin/*` goes into `~/.local/bin`, `agents/` becomes `~/.agents`, `gemini/` becomes `~/.gemini`, and `t3/*` goes into `~/.t3/userdata`.
 
 | package | links | tracked |
 |---|---|---|
@@ -48,6 +48,7 @@ Each top-level directory is an app's config directory, linked whole: `fish/` bec
 | `gemini` | `~/.gemini` (Antigravity has no config-dir variable) | `antigravity-cli/settings.json`, `antigravity-cli/keybindings.json`, `config/mcp_config.json`, `config/hooks.json` (bypane MCP server and activity hooks); `AGENTS.md` links to `pi/agent/AGENTS.md` and `config/skills` links to `agents/skills`, for agy and the Antigravity app |
 | `bypane` | `~/.config/bypane` | `config.json` (pane layout, activity auto-open). [bypane](https://github.com/vladzima/bypane) is a companion pane for coding agents: its skill is in `agents/skills/bypane/`, pi, Claude Code and agy get its MCP server, and Claude Code and agy also get its activity hooks (pi has no bypane hooks, so the agent pushes milestones) |
 | `bin`  | `~/.local/bin/*` | personal scripts (file links; the directory holds other binaries) |
+| `t3`   | `~/.t3/userdata/*` | `settings.json`, `client-settings.json`, `keybindings.json` (file links shared by the T3 Code GUI and CLI; T3 preserves symlinks on atomic saves, while databases, secrets and worktrees stay in `~/.t3`) |
 | `agents` | `~/.agents` | global agent skills in `agents/skills/`, read by pi, (through `claude/skills`) Claude Code and (through `gemini/config/skills`) Antigravity |
 
 Every visible top-level directory is a package; repo files (README, `bootstrap.sh`) and repo-only agent config (`.agents/`, `.claude/`) stay out. `target_of` in `bootstrap.sh` maps each package to its target. The links are relative to `$HOME` (`~/.config/fish -> ../workspaces/dotfiles/fish`). `link` changes nothing when a target exists and is not a link to the repo, and it removes links whose source is gone (a deleted script); `unlink` removes only links to the repo. App state and secrets written into linked directories live in the repo folder but are git-ignored (see `.gitignore`). `~/.config` and `~/.local/bin` stay real directories, shared with other apps and installers.
