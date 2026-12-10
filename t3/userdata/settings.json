@@ -1,0 +1,78 @@
+{
+  "fastWorktreeCheckout": true,
+  "responseStreamingMode": "turn",
+  "defaultAutoPull": true,
+  "defaultModelSelection": {
+    "instanceId": "antigravity",
+    "model": "gemini-4-neon",
+    "options": [
+      {
+        "id": "thought_level",
+        "value": "medium"
+      }
+    ]
+  },
+  "fallbackModelSelection": {
+    "instanceId": "claudeAgent",
+    "model": "claude-opus-5-5"
+  },
+  "projectSettingsFolded": true,
+  "providerDisplayNamesMigrated": true,
+  "githubStarPromptDismissed": true,
+  "sidebarAutoSettleAfterDays": 14,
+  "idleCompaction": "onReturn",
+  "snoozeLimitedThreads": true,
+  "autoResumeLimitedThreads": true,
+  "snoozePresets": [],
+  "sidebarAutoSettleKeepPullRequests": true,
+  "environmentName": "macbook-work",
+  "branchNamingMode": "custom",
+  "branchNamePrefix": "",
+  "branchNameInstructions": "## Branches\n\n- Name branches with Conventional Branch: `<type>/<description>`. Types: `feat`, `fix`, `hotfix`, `release`, `chore`. The description uses lowercase words joined by hyphens, such as `fix/stale-prompt-on-resize`.\n- Name every stack layer explicitly in the same format (`gh stack add feat/auth-middleware`). A layer without a name gets a generated date slug.\n- In a repo with the `wt` layout (a bare clone in `<root>/.bare`), start each task in its own worktree: `wt new <description> --branch <type>/<description>`.",
+  "removeAgentCreditsOnMerge": true,
+  "sourceControlWritingStyle": {
+    "mode": "custom",
+    "customInstructions": "# Git and GitHub\n\nUse `gh` for everything that touches GitHub: clone, push, pull requests, stacks, checks and runs. Use `git` only for local work: stage, commit, diff, log, status. For stacks, follow the `gh-stack` skill, and always use its non-interactive commands.\n\n## Branches\n\n- Name branches with Conventional Branch: `<type>/<description>`. Types: `feat`, `fix`, `hotfix`, `release`, `chore`. The description uses lowercase words joined by hyphens, such as `fix/stale-prompt-on-resize`.\n- Name every stack layer explicitly in the same format (`gh stack add feat/auth-middleware`). A layer without a name gets a generated date slug.\n- In a repo with the `wt` layout (a bare clone in `<root>/.bare`), start each task in its own worktree: `wt new <description> --branch <type>/<description>`.\n\n## One branch or a stack\n\n- A small change with one concern: one branch, one pull request.\n- Complex work with several dependent concerns: a stack. Plan the layers before you write code. Put foundations at the bottom and the code that depends on them above.\n\n## Commits\n\nSubject: `type(scope): summary`.\n\n- `type` is a Conventional Commits type: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`, `chore`, `revert`.\n- `scope` is the area that changes: a package, a directory or a subsystem, such as `terminal` or `build`.\n- `summary` says what the code does after the change, in lowercase present tense, with no period. Write \"keep semantic prompt marks across row moves\" or \"no longer leave stale prompts\", not \"fix bug in prompts\". Keep the subject under 72 characters.\n\nBody: the style of Mitchell Hashimoto's commits in Ghostty.\n\n- Leave out the body when the subject says everything.\n- Start with references on their own lines: `Fixes #123`, `See #123`, `Follow up to #123`.\n- Then write plain prose paragraphs, wrapped at 72 characters. Explain the problem and its effect (\"Previously, ...\"), what the code does now and why, and the trade-offs, limits or areas that don't change.\n- Show an example, a command or a benchmark table when it makes the change clearer. Put code names in backticks.\n- Write as the maintainer (\"we\"), and state facts directly.\n\n```\nfix(terminal): keep a replaced image until its transmission ends\n\nFixes #15124\n\nFor a chunked transmission, we now keep the old image until the\ntransmission ends, with success or failure. The spec says to delete\nthe old image in either case, but doesn't say when.\n\nThe result is that the old image shows until the new one is complete,\nin place of a blank area during the transfer.\n```\n\nCommits are signed through 1Password. Never skip signing.\n\n## Pull requests\n\n- Push branches and open pull requests when the work is ready. You don't need to ask first.\n- Open pull requests ready for review, not as drafts: `gh pr create` without `--draft`, and `gh stack submit --auto --open`.\n- The title uses the commit subject format, and the body uses the commit body style. A squash merge turns the title and body into the commit on the trunk.\n- Use the `show-me` skill when you write a pull request description. Add the smallest views that show the change at a glance: a `diff` of a call tree, file tree or component tree, pseudocode, or a Mermaid diagram. GitHub renders Markdown only, so don't use HTML artifacts there.\n- Rebase stacks with `gh stack rebase`, not with the button on GitHub. Rebases on GitHub make unsigned commits.\n\n## Merging\n\nNever merge on your own. Merge only when the user asks. Then use a squash merge: `gh pr merge <n> --squash`, or `gh stack merge <n> --yes --squash` for a stack.",
+    "followChangeRequestTemplates": false
+  },
+  "sourceControlWriterModelSelection": {
+    "instanceId": "claudeAgent",
+    "model": "claude-haiku-5-5"
+  },
+  "pullRequestMergeMethod": "squash",
+  "providerInstances": {
+    "codex": {
+      "driver": "codex",
+      "enabled": false
+    },
+    "pi": {
+      "driver": "pi",
+      "displayName": "Pi",
+      "enabled": true,
+      "usageAccess": "allowed",
+      "environment": [
+        {
+          "name": "PI_CODING_AGENT_DIR",
+          "value": "~/.config/pi/agent",
+          "sensitive": false
+        }
+      ],
+      "config": {
+        "binaryPath": "pi"
+      }
+    },
+    "antigravity": {
+      "driver": "antigravity",
+      "displayName": "Antigravity",
+      "enabled": true,
+      "usageAccess": "allowed"
+    },
+    "claudeAgent": {
+      "driver": "claudeAgent",
+      "usageAccess": "allowed",
+      "config": {
+        "homePath": "~/.config/claude"
+      }
+    }
+  }
+}

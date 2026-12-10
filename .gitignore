@@ -50,3 +50,12 @@ gemini/antigravity-cli/*
 # rex: written by `rex terminfo setup` with absolute paths
 rex/ssh_config
 rex/terminfo-hosts
+
+# t3: allowlist; T3 Code keeps runtime, SQLite DBs, secrets, caches and
+# worktrees under T3CODE_HOME (~/.config/t3) alongside userdata config.
+t3/*
+!t3/userdata/
+t3/userdata/*
+!t3/userdata/settings.json
+!t3/userdata/client-settings.json
+!t3/userdata/keybindings.json
