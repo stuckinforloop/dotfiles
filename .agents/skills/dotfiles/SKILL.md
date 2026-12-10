@@ -39,11 +39,9 @@ Follow the section for each branch the change touches.
 ### Add, upgrade or remove a tool
 
 1. Pin an exact version in the mise file chosen in step 2. mise is the single install path, Go tools included (`"go:<module>" = "<version>"`); `go install`, `cargo install` and pnpm/bun globals are for throwaway experiments only. mise owns the Go paths: `GOPATH` is `~/.local/share/go`, and `GOBIN` is the active Go version's `bin`, so a `go install` binary goes away with that Go version.
-2. Pick a fast backend: core, `aqua:`, `go:` or `cargo:`. vfox plugins run Lua on every mise call (~10ms); that is why neovim and eza name their backend.
+2. Pick a fast backend: core, `aqua:`, `go:`, `github:` or `conda:`. vfox plugins run Lua on every mise call (~10ms); that is why neovim and eza name their backend.
 3. `mise install`; after a removal or a version bump, `mise prune`. A gh extension is not a mise tool: add it to `GH_EXTENSIONS` in `bootstrap.sh`, then `./bootstrap.sh tools`.
 4. Open a new shell (`fish -i -c 'command -s <tool>'`). Done when the path resolves under `~/.local/share/mise/installs/`, or nothing resolves after a removal.
-
-**Rust:** mise drives rustup, and rustup's default matches the pinned version so processes outside fish agree. When bumping `rust`, also run `rustup default <version>` and `rustup toolchain uninstall <old>`.
 
 ### Add or edit config in an existing app
 
