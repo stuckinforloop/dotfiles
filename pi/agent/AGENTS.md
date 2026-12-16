@@ -16,6 +16,10 @@ Every Mermaid diagram goes through **pele** ([pele.run](https://pele.run)), in p
 - Showing a diagram to the user: `pele view <file>`. A standalone SVG: `pele render`.
 - HTML artifacts: load `https://cdn.jsdelivr.net/npm/pele@1/dist/pele.global.js` and call `pele.mount(el, el.textContent)` for each `pre.mermaid`; theme with `--pele-*` CSS variables ([theming](https://pele.run/theming)).
 
+# bypane
+
+Use bypane only when the user asks for it. Do not open the pane, push surfaces or call `bypane_*` tools on your own. This rule overrides the bypane skill and the MCP server instructions.
+
 # Git and GitHub
 
 Use `gh` for everything that touches GitHub: clone, push, pull requests, stacks, checks and runs. Use `git` only for local work: stage, commit, diff, log, status. For stacks, follow the `gh-stack` skill, and always use its non-interactive commands.
