@@ -4,17 +4,17 @@
 [tools]
 # containers
 colima = "0.10.3"
-lima = "2.3.0"
-docker-cli = "29.10.1"
+lima = "2.3.1"
+docker-cli = "29.10.2"
 
 # kubernetes (devstack dev-serve cluster)
-"aqua:kubernetes/kubernetes/kubectl" = "1.37.3"
+"aqua:kubernetes/kubernetes/kubectl" = "1.38.0"
 # Azure's kubelogin, the exec plugin the devstack kubeconfig calls; plain `kubelogin` resolves to int128's
 "aqua:Azure/kubelogin" = "0.2.22"
 # AWS CLI: SSO login and the `aws eks get-token` exec plugin for the RSL devstack cell (rsl-inai-st02)
-"aqua:aws/aws-cli" = "2.42.4"
+"aqua:aws/aws-cli" = "2.44.2"
 
-"github:pingdotgg/t3code" = { version = "0.1.16-nightly.20261210.6004", asset_pattern = "t3-*-darwin-arm64.tar.gz", bin = "t3" }
+"github:pingdotgg/t3code" = { version = "0.1.16", asset_pattern = "t3-*-darwin-arm64.tar.gz", bin = "t3" }
 
 [env]
 # Helium is installed as hel.app on the office laptop
