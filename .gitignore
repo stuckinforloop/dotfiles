@@ -29,6 +29,7 @@ pi/agent/*
 claude/*
 !claude/CLAUDE.md
 !claude/settings.json
+!claude/statusline-command.sh
 !claude/skills
 
 # gemini: allowlist; ~/.gemini is Antigravity's home (agy and the app), with

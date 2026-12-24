@@ -23,6 +23,10 @@
   "autoScrollEnabled": true,
   "crossSessionInbound": "accept",
   "disableBundledSkills": true,
+  "statusLine": {
+    "type": "command",
+    "command": "sh \"${CLAUDE_CONFIG_DIR:-$HOME/.config/claude}/statusline-command.sh\""
+  },
   "disableClaudeAiConnectors": true,
   "env": {
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
