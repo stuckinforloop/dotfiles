@@ -29,6 +29,7 @@ pi/agent/*
 claude/*
 !claude/CLAUDE.md
 !claude/settings.json
+!claude/statusline-command.sh
 !claude/skills
 
 # gemini: allowlist; ~/.gemini is Antigravity's home (agy and the app), with
@@ -47,15 +48,18 @@ gemini/antigravity-cli/*
 !gemini/antigravity-cli/keybindings.json
 
 
+# bypane: update check cache
+bypane/update-check.json
+
 # rex: written by `rex terminfo setup` with absolute paths
 rex/ssh_config
 rex/terminfo-hosts
 
 # t3: allowlist; T3 Code keeps runtime, SQLite DBs, secrets, caches and
 # worktrees under T3CODE_HOME (~/.config/t3) alongside userdata config.
+# userdata/settings.json stays ignored: it holds MCP server credentials.
 t3/*
 !t3/userdata/
 t3/userdata/*
-!t3/userdata/settings.json
 !t3/userdata/client-settings.json
 !t3/userdata/keybindings.json

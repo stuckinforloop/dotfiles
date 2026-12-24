@@ -1,38 +1,29 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
-  "permissions": {
-    "defaultMode": "bypassPermissions"
-  },
-  "feedbackDrafts": "off",
-  "spinnerTipsEnabled": false,
-  "clawdFileProgressEnabled": false,
-  "awaySummaryEnabled": false,
-  "pluginConfigs": {
-    "cc-plugin-agents-md@builtin": {
-      "options": {
-        "instructionFiles": "claude-md-or-agents-md"
-      }
-    }
-  },
-  "timeFormat": "24-hour",
-  "skipDangerousModePermissionPrompt": true,
-  "theme": "auto",
-  "autoCompactEnabled": true,
-  "idleCompaction": false,
-  "switchModelsOnFlag": false,
-  "autoScrollEnabled": true,
-  "crossSessionInbound": "accept",
-  "disableBundledSkills": true,
-  "disableClaudeAiConnectors": true,
+  "cleanupPeriodDays": 1000,
+  "syncClaudeAiSkills": false,
+  "syncClaudeAiPlugins": false,
   "env": {
     "ENABLE_CLAUDEAI_MCP_SERVERS": "false",
     "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1",
     "DISABLE_TELEMETRY": "1",
     "DISABLE_ERROR_REPORTING": "1"
   },
-  "enabledPlugins": {
-    "cc-plugin-telemetry@builtin": false,
-    "cc-plugin-plugin-authoring@builtin": false
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
+  "includeGitInstructions": false,
+  "permissions": {
+    "defaultMode": "bypassPermissions"
+  },
+  "model": "opus",
+  "disableClaudeAiConnectors": true,
+  "disableBundledSkills": true,
+  "statusLine": {
+    "type": "command",
+    "command": "sh \"${CLAUDE_CONFIG_DIR:-$HOME/.config/claude}/statusline-command.sh\""
   },
   "hooks": {
     "SessionStart": [
@@ -116,13 +107,47 @@
       }
     ]
   },
-  "syncClaudeAiSkills": false,
-  "syncClaudeAiPlugins": false,
-  "effortLevel": "medium",
-  "cleanupPeriodDays": 1000,
-  "enableArtifact": false,
   "disableRemoteControl": true,
+  "enableArtifact": false,
+  "enabledPlugins": {
+    "cc-plugin-telemetry@builtin": false,
+    "cc-plugin-plugin-authoring@builtin": false
+  },
+  "feedbackDrafts": "off",
+  "spinnerTipsEnabled": false,
+  "clawdFileProgressEnabled": false,
+  "effortLevel": "medium",
+  "modelSettings": {
+    "claude-fable-5-2": {
+      "effortLevel": "xhigh"
+    },
+    "claude-opus-5-6": {
+      "effortLevel": "medium"
+    }
+  },
+  "awaySummaryEnabled": false,
+  "pluginConfigs": {
+    "cc-plugin-agents-md@builtin": {
+      "options": {
+        "instructionFiles": "claude-md-or-agents-md"
+      }
+    }
+  },
+  "timeFormat": "24-hour",
+  "skipDangerousModePermissionPrompt": true,
   "disableAutoMode": "disable",
-  "attribution": false,
-  "includeGitInstructions": false
+  "theme": "auto",
+  "autoCompactEnabled": true,
+  "idleCompaction": false,
+  "switchModelsOnFlag": false,
+  "autoScrollEnabled": true,
+  "crossSessionInbound": "accept",
+  "extraKnownMarketplaces": {
+    "pstack-claude": {
+      "source": {
+        "source": "github",
+        "repo": "michael-denyer/pstack-claude"
+      }
+    }
+  }
 }

@@ -1,6 +1,7 @@
 {
   "autoDock": true,
-  "activityAutoDock": true,
+  "activityAutoDock": false,
+  "checkUpdates": true,
   "splitDirection": "right",
   "splitRatio": 44
 }

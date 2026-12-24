@@ -2,11 +2,9 @@
 name: bypane
 description: >
   Companion terminal pane beside the user's chat (auto-splits in Rex/Herdr/tmux/Ghostty).
-  Load and use proactively BEFORE: presenting a multi-step plan or checklist,
-  asking the user to review a file/README/diff/code snippet, showing a
-  comparison table (3+ rows) or numeric chart, sharing a screenshot or binary
-  file (PDF/video), asking the user to pick between options or approve an
-  action, or tuning 2+ parameters interactively. Supports drag-to-quote inline
+  Use ONLY when the user explicitly asks for bypane (or the pane); never open it
+  on your own. Shows plans, checklists, files, diffs, tables, charts, screenshots,
+  ask gates and parameter tuners. Supports drag-to-quote inline
   comments, generative TUIs (`bypane ui`), and custom `tui-sdk` apps (`bypane app`).
 license: MIT
 ---
@@ -21,8 +19,7 @@ the pane beside chat without stealing focus.
 
 ## When to use bypane (instead of dumping into chat)
 
-Use `bypane` by default whenever the user is in Rex/Herdr/tmux/Ghostty and you are about to do
-any of the following:
+Use `bypane` only when the user asks for it. Then pick the surface from this table:
 
 | Situation | Tool / Command | Why instead of chat |
 | :--- | :--- | :--- |
