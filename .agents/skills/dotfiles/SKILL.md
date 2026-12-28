@@ -50,7 +50,7 @@ A macOS app (GUI) goes in `[bootstrap.packages]` as `"brew-cask:<token>" = { os 
 Edit the file in `<app>/` (it is the live file). Then sort every new path in `git status` across the **boundary**: `.gitignore` separates config from app state.
 
 - `fish`, `git`, `nvim`, `mise`, `rex`: tracked by default; state files are listed one by one.
-- `gh`, `pi`, `claude`, `gemini`, `t3`: allowlists (`dir/*`, then `!config-file`), because those apps keep logins, sessions, databases and caches next to config.
+- `gh`, `pi`, `claude`, `gemini`, `t3`, `zed`: allowlists (`dir/*`, then `!config-file`), because those apps keep logins, sessions, databases and caches next to config.
 
 **Agent rules** for pi, Claude Code and Antigravity (agy) live in one file, `pi/agent/AGENTS.md`; `claude/CLAUDE.md` and `gemini/AGENTS.md` link to it (Claude reads only `CLAUDE.md` for global rules). Edit the rules there, never through a link.
 
