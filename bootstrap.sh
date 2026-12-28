@@ -25,7 +25,7 @@ Commands:
   deps                Install mise into ~/.local/bin
   link [pkg...]       Link packages (default: all)
   unlink [pkg...]     Remove package links (default: all)
-  tools               Install mise tools, gh extensions and Claude MCP servers
+  tools               Install mise tools, macOS apps, gh extensions and Claude MCP servers
   status              Show deps, link state per package, missing tools
 
 Options:
@@ -267,6 +267,7 @@ install_tools() {
     command -v mise >/dev/null || die "mise not installed (run: bootstrap.sh deps)"
     log "tools"
     mise install --yes ${DRY_RUN:+--dry-run}
+    mise bootstrap packages apply --yes ${DRY_RUN:+--dry-run}
     local ext entry
     if command -v gh >/dev/null; then
         for ext in $(missing_gh_extensions); do

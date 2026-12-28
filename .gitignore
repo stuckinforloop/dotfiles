@@ -63,3 +63,13 @@ t3/*
 t3/userdata/*
 !t3/userdata/client-settings.json
 !t3/userdata/keybindings.json
+
+# zed: allowlist; Zed can write its prompt library and settings backups next to
+# config. Keep API keys and MCP tokens out of settings.json.
+zed/*
+!zed/settings.json
+!zed/keymap.json
+!zed/tasks.json
+!zed/debug.json
+!zed/snippets/
+!zed/themes/

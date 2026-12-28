@@ -42,6 +42,9 @@ fish_add_path -g "$HOME/.cargo/bin" "$PNPM_HOME/bin" "$BUN_INSTALL/bin"
 # mise shims: fallback for anything missing from the cache below.
 fish_add_path -gm "$XDG_DATA_HOME/mise/shims"
 
+# CLIs of apps that mise installs from Homebrew casks (zed); last, so they shadow nothing.
+fish_add_path -g --append /opt/homebrew/bin
+
 ## mise env cache
 # Every shim call starts mise (~15ms), and so does `mise activate`'s per-prompt hook.
 # Instead, cache the tool bin dirs + env (GOROOT, RUSTUP_TOOLCHAIN, ...) once and put
