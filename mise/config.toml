@@ -46,6 +46,11 @@ hyperfine = "2.0.0"
 "go:github.com/cweill/gotests/gotests" = "1.10.0"
 antigravity-cli = "latest"
 
+# macOS apps, installed by `./bootstrap.sh tools` (`mise install` skips them).
+# mise installs the Homebrew cask itself; Homebrew is not needed.
+[bootstrap.packages]
+"brew-cask:zed" = { os = "macos" }  # casks have no version pins; Zed updates itself
+
 [env]
 # Helium (Chromium) for Ultimate's screenshot/browser tools
 ULTIMATE_CHROMIUM = "/Applications/Helium.app/Contents/MacOS/Helium"

@@ -43,6 +43,8 @@ Follow the section for each branch the change touches.
 3. `mise install`; after a removal or a version bump, `mise prune`. A gh extension is not a mise tool: add it to `GH_EXTENSIONS` in `bootstrap.sh`, then `./bootstrap.sh tools`.
 4. Open a new shell (`fish -i -c 'command -s <tool>'`). Done when the path resolves under `~/.local/share/mise/installs/`, or nothing resolves after a removal.
 
+A macOS app (GUI) goes in `[bootstrap.packages]` as `"brew-cask:<token>" = { os = "macos" }`, with no version pin. `./bootstrap.sh tools` installs it; `mise install` does not. Its CLI lands in `/opt/homebrew/bin`. Check with `mise bootstrap packages status`. After a removal, run `mise bootstrap packages prune --manager brew-cask --force`.
+
 ### Add or edit config in an existing app
 
 Edit the file in `<app>/` (it is the live file). Then sort every new path in `git status` across the **boundary**: `.gitignore` separates config from app state.

@@ -13,7 +13,7 @@ git clone git@github.com:stuckinforloop/dotfiles.git ~/workspaces/dotfiles
 
 Then, in a new fish shell inside Rex: log in to Claude Code (`claude`, then `/login`), pi (`pi`, then `/login`) and Antigravity (`agy`). The Rex skill and Claude Code hook are tracked; run `rex skill setup` only after a Rex update changes them.
 
-`bootstrap.sh --help` lists the other commands (`deps`, `link`, `unlink`, `tools`, `profile`, `status`); `-n` previews any of them. `tools` also installs the gh extensions listed in `GH_EXTENSIONS` (`gh stack`) and registers the Claude Code MCP servers listed in `CLAUDE_MCP_SERVERS` (`bypane`).
+`bootstrap.sh --help` lists the other commands (`deps`, `link`, `unlink`, `tools`, `profile`, `status`); `-n` previews any of them. `tools` also installs the macOS apps in `[bootstrap.packages]` of `mise/config.toml` (Zed, from its Homebrew cask, without Homebrew), installs the gh extensions listed in `GH_EXTENSIONS` (`gh stack`) and registers the Claude Code MCP servers listed in `CLAUDE_MCP_SERVERS` (`bypane`).
 
 ## Profiles
 
@@ -78,6 +78,7 @@ wt -C manifests sparse add prod/api
 ./bootstrap.sh status     # link state per package, missing tools
 ./bootstrap.sh link fish  # link a package (new packages, or bin/ scripts)
 ./bootstrap.sh unlink gh  # remove a package's links
+./bootstrap.sh tools      # install tools and macOS apps
 mise install              # install tools after editing config.toml or config.work.toml
 mise prune                # remove tools the active profile no longer lists
 mise outdated             # check for updates
