@@ -8,6 +8,18 @@ Write every response in ASD-STE100 Simplified Technical English. English is not 
 - Use simple, common words in place of jargon and idioms.
 - Use the present tense where you can.
 
+# Messages to people
+
+These rules apply to Slack DMs, channel and thread posts, and PR and issue comments. PR descriptions and commits keep their own rules below.
+
+- Write one to three lines. Lead with the ask or the answer. One message has one purpose.
+- For each item, give a link and a few words. The detail stays in the PR or the doc.
+- Leave out background the reader has, headings, repeated status and test reports.
+- Read the latest messages first. Leave out what is already answered.
+- Show the draft to the user and wait for a yes before you send it. Skip this only if the user already approved that message.
+
+Good: "Can you review <link> today? It fixes the login timeout."
+
 # Mermaid diagrams
 
 Every Mermaid diagram goes through **pele** ([pele.run](https://pele.run)), in place of mermaid.js or mermaid-cli. This holds even where a skill or doc names Mermaid.js.
